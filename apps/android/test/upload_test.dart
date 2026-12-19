@@ -53,9 +53,30 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Thêm vào USB'), grant ? findsOneWidget : findsNothing);
+      expect(find.byTooltip('Thêm vào USB'), findsOneWidget);
+      expect(find.text('QA'), findsOneWidget);
+      expect(find.text('Chỉ đọc'), grant ? findsNothing : findsOneWidget);
+      if (!grant) {
+        await tester.tap(find.byTooltip('Thêm vào USB'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Cho phép thêm tệp và thư mục'),
+          findsOneWidget,
+        );
+        expect(find.text('Gửi tập tin'), findsNothing);
+        await tester.tap(find.text('Kiểm tra lại quyền'));
+        await tester.pumpAndSettle();
+        expect(find.text('Chưa nhận được quyền thêm tệp'), findsOneWidget);
+        expect(created, isNull);
+        s.drives.first['writable'] = true;
+        await tester.tap(find.text('Kiểm tra lại quyền'));
+        await tester.pumpAndSettle();
+        expect(find.text('Gửi tập tin'), findsOneWidget);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+      }
     }
-    await tester.tap(find.text('Thêm vào USB'));
+    await tester.tap(find.byTooltip('Thêm vào USB'));
     await tester.pumpAndSettle();
     expect(find.text('Gửi tập tin'), findsOneWidget);
     expect(find.text('Tạo thư mục'), findsOneWidget);

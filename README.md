@@ -1,4 +1,4 @@
-# Aevor 0.4.0
+# Aevor · Windows 0.4.0 và Android 0.4.1
 Seamless by nature.
 
 Aevor cho phép Android duyệt và truyền tập tin hai chiều qua mạng LAN với USB được chia sẻ trên Windows. Quyền mặc định là chỉ đọc. Đây là bản thử nghiệm. Xem [kết quả và giới hạn](docs/testing.md) trước khi sử dụng với dữ liệu quan trọng.
@@ -21,8 +21,8 @@ Khi buộc dừng trong Cài đặt Android, hệ điều hành sẽ dừng cả
 
 ## Gửi từ Android sang USB
 
-1. Cập nhật cả hai ứng dụng lên 0.4.0. Trong **Thiết bị USB** trên Windows, bật đọc cho phân vùng đích. Sau khi ghép nối, đánh dấu **Cho phép thêm tệp và thư mục** bên cạnh đúng điện thoại trên phân vùng đó. Bỏ dấu để dừng cấp quyền. Thu hồi quyền đọc sẽ xóa quyền thêm của mọi điện thoại trên phân vùng.
-2. Trên Android mở ổ có nhãn **Đọc và thêm**, vào thư mục đích, chọn **Thêm vào USB**. Có thể tạo thư mục hoặc chọn nhiều tệp, ảnh và video trong trình chọn Android. Chỉ chọn tài liệu cục bộ có kích thước xác định để hoạt động ngoại tuyến.
+1. Trong **Thiết bị USB** trên Windows 0.4.0, bật đọc cho phân vùng đích. Sau khi ghép nối, đánh dấu **Cho phép thêm tệp và thư mục** bên cạnh đúng điện thoại trên phân vùng đó. Bỏ dấu để dừng cấp quyền. Thu hồi quyền đọc sẽ xóa quyền thêm của mọi điện thoại trên phân vùng.
+2. Trên Android 0.4.1 mở ổ, vào thư mục đích, nhấn **＋** ở góc dưới bên phải. Nếu ổ có nhãn **Chỉ đọc**, bảng hướng dẫn sẽ tự cập nhật khi nhận quyền hoặc khi nhấn **Kiểm tra lại quyền**. Sau khi được cấp quyền, có thể tạo thư mục hoặc chọn nhiều tệp, ảnh và video trong trình chọn Android. Chỉ chọn tài liệu cục bộ có kích thước xác định để hoạt động ngoại tuyến.
 3. Ứng dụng gửi tuần tự. Nếu trùng tên hoặc lỗi, lượt gửi dừng, các tệp đã hoàn tất vẫn còn trên USB. Kiểm tra đích và chọn lại các tệp chưa gửi. Không thể ghi đè, sửa hay xóa tệp gốc. Mọi thiết bị có quyền đọc phân vùng đều xem được tệp mới.
 
 Chỉ rút USB an toàn sau khi hoàn tất. Phiên gửi hỗ trợ thử lại khi mất phản hồi ngắn. Nếu rút USB, buộc dừng ứng dụng hoặc khởi động lại máy chủ, hãy gửi lại từ đầu. Tệp tạm .aevor-<id>.part có thể còn trên USB nếu bị ngắt đột ngột. Không xóa tệp tạm khi Aevor đang truyền. Chỉ cấp quyền thêm cho thiết bị tin cậy vì tệp gửi lên có thể chiếm dung lượng và chứa mã thực thi.

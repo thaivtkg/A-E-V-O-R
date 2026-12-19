@@ -1,3 +1,7 @@
+# Android 0.4.1
+- Hiện tên ổ trong đường dẫn và nút ＋ ở góc dưới bên phải khi duyệt thư mục. Khi ổ chỉ đọc, nút mở hướng dẫn cấp quyền thay vì ẩn đi.
+- Tự cập nhật bảng thao tác khi nhận quyền từ Aevor Desktop 0.4.0. Có thể bấm Kiểm tra lại quyền trong lúc chờ.
+
 # 0.4.0
 - Cấp quyền thêm tệp và tạo thư mục theo từng cặp thiết bị và phân vùng. Mặc định chỉ đọc.
 - Gửi một hoặc nhiều tệp, ảnh, video bằng bộ chọn tài liệu Android. Hiển thị tiến độ, hủy lượt gửi và kiểm tra SHA-256 trước khi công bố tệp.

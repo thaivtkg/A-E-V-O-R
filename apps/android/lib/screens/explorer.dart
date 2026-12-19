@@ -227,6 +227,16 @@ class _ExplorerState extends State<Explorer> {
   Widget build(BuildContext context) {
     final t = widget.s.tr;
     final parts = path.isEmpty ? <String>[] : path.split('/');
+    final drive = widget.s.drives
+        .where((d) => d['id'] == widget.id)
+        .firstOrNull;
+    final writable = drive?['writable'] == true;
+    final name = drive?['name'] as String? ?? 'USB';
+    void showAdd() {
+      FocusScope.of(context).unfocus();
+      addToDrive(context, widget.s, widget.id, path);
+    }
+
     final rows = items
         .where(
           (e) =>
@@ -245,146 +255,179 @@ class _ExplorerState extends State<Explorer> {
           go(parts.take(parts.length - 1).join('/'));
         }
       },
-      child: Column(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          if (widget.s.drives.any(
-            (d) => d['id'] == widget.id && d['writable'] == true,
-          ))
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: Text(t('Thêm vào USB', 'Add to USB')),
-                  onPressed: () =>
-                      addToDrive(context, widget.s, widget.id, path),
-                ),
-              ),
-            ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                TextButton(onPressed: widget.back, child: const Text('USB')),
-                TextButton(onPressed: () => go(''), child: const Text('/')),
-                for (final e in parts.indexed)
-                  TextButton(
-                    onPressed: () => go(parts.take(e.$1 + 1).join('/')),
-                    child: Text('${e.$2}  /'),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: input,
-                    onChanged: (v) {
-                      timer?.cancel();
-                      timer = Timer(const Duration(milliseconds: 300), () {
-                        q = v;
-                        load();
-                      });
-                    },
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.search),
-                      hintText: t('Tìm trong thư mục', 'Search folder'),
-                    ),
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.sort),
-                  onSelected: (v) {
-                    sort = v;
-                    load();
-                  },
-                  itemBuilder: (_) => [
-                    for (final e in {
-                      'name': t('Tên', 'Name'),
-                      'size': t('Kích thước', 'Size'),
-                      'modified': t('Ngày', 'Date'),
-                    }.entries)
-                      PopupMenuItem(value: e.key, child: Text(e.value)),
-                  ],
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.filter_alt_outlined),
-                  onSelected: (v) => setState(() => filter = v),
-                  itemBuilder: (_) => [
-                    for (final ext in {
-                      '*',
-                      ...items
-                          .where((e) => !e['dir'])
-                          .map(
-                            (e) => e['name']
-                                .toString()
-                                .split('.')
-                                .last
-                                .toLowerCase(),
-                          ),
-                    })
-                      PopupMenuItem(value: ext, child: Text(ext)),
-                  ],
-                ),
-                IconButton(
-                  onPressed: () => setState(() => grid = !grid),
-                  icon: Icon(grid ? Icons.list : Icons.grid_view),
-                ),
-              ],
-            ),
-          ),
-          if (selected.isNotEmpty)
-            TextButton.icon(
-              icon: const Icon(Icons.download),
-              label: Text("${t('Tải xuống', 'Download')} (${selected.length})"),
-              onPressed: adding
-                  ? null
-                  : () => add(
-                      items.where((e) => selected.contains(e['path'])).toList(),
-                    ),
-            ),
-          if (loading || adding) const LinearProgressIndicator(),
-          if (error)
-            TextButton(
-              onPressed: () => load(items.isNotEmpty),
-              child: Text("$problem · ${t('Thử lại', 'Retry')}"),
-            ),
-          if (!error && !loading && rows.isEmpty)
-            Text(t('Không có tập tin', 'No files')),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: load,
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  if (grid)
-                    SliverGrid.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 240,
-                            mainAxisExtent: 206,
-                          ),
-                      itemCount: rows.length,
-                      itemBuilder: (_, i) => tile(rows[i]),
-                    )
-                  else
-                    SliverList.builder(
-                      itemCount: rows.length,
-                      itemBuilder: (_, i) => tile(rows[i]),
-                    ),
-                  if (!error && items.length < total)
-                    SliverToBoxAdapter(
-                      child: TextButton(
-                        onPressed: loading ? null : () => load(true),
-                        child: Text(t('Xem thêm', 'More')),
+          Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            IconButton(
+                              onPressed: widget.back,
+                              tooltip: t('Danh sách USB', 'USB drives'),
+                              icon: const Icon(
+                                Icons.arrow_back_rounded,
+                                size: 20,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => go(''),
+                              child: Text(name),
+                            ),
+                            for (final e in parts.indexed)
+                              TextButton(
+                                onPressed: () =>
+                                    go(parts.take(e.$1 + 1).join('/')),
+                                child: Text('›  ${e.$2}'),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                ],
+                    if (!writable)
+                      TextButton.icon(
+                        onPressed: showAdd,
+                        icon: const Icon(Icons.lock_outline, size: 16),
+                        label: Text(t('Chỉ đọc', 'Read only')),
+                      ),
+                  ],
+                ),
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: input,
+                        onChanged: (v) {
+                          timer?.cancel();
+                          timer = Timer(const Duration(milliseconds: 300), () {
+                            q = v;
+                            load();
+                          });
+                        },
+                        decoration: InputDecoration(
+                          prefixIcon: const Icon(Icons.search),
+                          hintText: t('Tìm kiếm', 'Search'),
+                        ),
+                      ),
+                    ),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.sort),
+                      onSelected: (v) {
+                        sort = v;
+                        load();
+                      },
+                      itemBuilder: (_) => [
+                        for (final e in {
+                          'name': t('Tên', 'Name'),
+                          'size': t('Kích thước', 'Size'),
+                          'modified': t('Ngày', 'Date'),
+                        }.entries)
+                          PopupMenuItem(value: e.key, child: Text(e.value)),
+                      ],
+                    ),
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.filter_alt_outlined),
+                      onSelected: (v) => setState(() => filter = v),
+                      itemBuilder: (_) => [
+                        for (final ext in {
+                          '*',
+                          ...items
+                              .where((e) => !e['dir'])
+                              .map(
+                                (e) => e['name']
+                                    .toString()
+                                    .split('.')
+                                    .last
+                                    .toLowerCase(),
+                              ),
+                        })
+                          PopupMenuItem(value: ext, child: Text(ext)),
+                      ],
+                    ),
+                    IconButton(
+                      onPressed: () => setState(() => grid = !grid),
+                      icon: Icon(grid ? Icons.list : Icons.grid_view),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected.isNotEmpty)
+                TextButton.icon(
+                  icon: const Icon(Icons.download),
+                  label: Text(
+                    "${t('Tải xuống', 'Download')} (${selected.length})",
+                  ),
+                  onPressed: adding
+                      ? null
+                      : () => add(
+                          items
+                              .where((e) => selected.contains(e['path']))
+                              .toList(),
+                        ),
+                ),
+              if (loading || adding) const LinearProgressIndicator(),
+              if (error)
+                TextButton(
+                  onPressed: () => load(items.isNotEmpty),
+                  child: Text("$problem · ${t('Thử lại', 'Retry')}"),
+                ),
+              if (!error && !loading && rows.isEmpty)
+                Text(t('Không có tập tin', 'No files')),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: load,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      if (grid)
+                        SliverGrid.builder(
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 240,
+                                mainAxisExtent: 206,
+                              ),
+                          itemCount: rows.length,
+                          itemBuilder: (_, i) => tile(rows[i]),
+                        )
+                      else
+                        SliverList.builder(
+                          itemCount: rows.length,
+                          itemBuilder: (_, i) => tile(rows[i]),
+                        ),
+                      if (!error && items.length < total)
+                        SliverToBoxAdapter(
+                          child: TextButton(
+                            onPressed: loading ? null : () => load(true),
+                            child: Text(t('Xem thêm', 'More')),
+                          ),
+                        ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 92)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Positioned(
+            right: 20,
+            bottom: 20,
+            child: FloatingActionButton(
+              heroTag: null,
+              tooltip: t('Thêm vào USB', 'Add to USB'),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              onPressed: showAdd,
+              child: const Icon(Icons.add_rounded, size: 32),
             ),
           ),
         ],

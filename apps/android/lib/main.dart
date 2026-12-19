@@ -587,7 +587,7 @@ class _AevorState extends ConsumerState<Aevor> {
           ),
         const Divider(),
         const ListTile(
-          title: Text('Aevor   0.4.0'),
+          title: Text('Aevor   0.4.1'),
           subtitle: Text('Seamless by nature.'),
         ),
       ],
