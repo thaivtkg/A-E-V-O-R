@@ -1,4 +1,4 @@
-import os, stat, msvcrt, hashlib
+import os, stat, msvcrt, hashlib, re
 from pathlib import PureWindowsPath
 import win32file
 from fastapi import HTTPException
@@ -13,6 +13,7 @@ def safe(p):
     return (
         p
         and p not in (".", "..")
+        and not re.fullmatch(r"\.aevor-[0-9a-f]{32}\.part", p, re.IGNORECASE)
         and not p.endswith((" ", "."))
         and not any(c in p for c in '\\:\0*?"<>|/')
         and not PureWindowsPath(p).is_reserved()

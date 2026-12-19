@@ -108,6 +108,12 @@ class MainActivity : FlutterFragmentActivity() {
         nsd.discoverServices("_aevor._tcp",NsdManager.PROTOCOL_DNS_SD,next)
     }
     private var pending:Pair<File,MethodChannel.Result>?=null
+    private var uploadPick: MethodChannel.Result? = null
+    private val documents = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val reply = uploadPick
+        uploadPick = null
+        reply?.success(uris.distinct().map { it.toString() })
+    }
     private val picker=registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
         val pair=pending ?: return@registerForActivityResult
         pending=null
@@ -132,6 +138,18 @@ class MainActivity : FlutterFragmentActivity() {
             try {
 
                 when(call.method) {
+                    "pickUpload" -> {
+                        check(uploadPick == null)
+                        uploadPick = result
+                        try {
+                            documents.launch(if (call.arguments == true) arrayOf("image/*","video/*") else arrayOf("*/*"))
+                        } catch(e:Exception) {
+                            uploadPick = null
+                            throw e
+                        }
+                    }
+                    "sourceOpen", "sourceRead", "sourceClose" -> UploadSource.handle(applicationContext,call,result)
+                    "uploadBusy" -> { TransferRuntime.busy(applicationContext,call.arguments==true,true); result.success(null) }
                     "read" -> result.success(load())
                     "write" -> { save(call.arguments as String); result.success(null) }
                     "scan" -> { discover();result.success(null) }

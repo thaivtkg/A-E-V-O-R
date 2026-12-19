@@ -11,13 +11,24 @@ from database.store import Store
 from core.state import State
 from api.server import create
 
+
+class TestStore(Store):
+    def pair(self, code, name):
+        token = super().pair(code, name)
+        if token:
+            self.set("write:test:" + self.lookup(token)[0], "1")
+        return token
+
+
 with tempfile.TemporaryDirectory() as tmp:
     p = Path(tmp).resolve()
     fp, tls = identity(p)
-    db = Store(p / "state.db")
+    db = TestStore(p / "state.db")
+    p = p / "volume"
+    p.mkdir()
     state = State(db, fp)
     guid = win32file.GetVolumeNameForVolumeMountPoint(p.anchor)
-    state.update({"test": dict(id="test", root=guid)})
+    state.update({"test": dict(id="test", root=guid + str(p)[3:])})
     db.set("test", "1")
     (p / "Tiếng Việt.txt").write_bytes(b"0123456789")
     large = "--large" in sys.argv
@@ -56,12 +67,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 fp=fp,
                 port=port,
                 ips=["127.0.0.1"],
-                folder=p.as_posix()[3:],
+                folder="",
                 large=large,
             )
             dart = shutil.which("dart")
             if not dart:
-                raise RuntimeError("Add flutter/bin to PATH before running integration tests")
+                raise RuntimeError(
+                    "Add flutter/bin to PATH before running integration tests"
+                )
             subprocess.run(
                 [
                     dart,
@@ -75,6 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 check=True,
                 timeout=360,
             )
+            assert (p / "Gửi" / "dữ liệu.bin").read_bytes() == bytes(range(256)) * 8193
             if large:
                 with (
                     (p / "large.bin").open("rb") as a,

@@ -25,17 +25,23 @@ object TransferRuntime {
     fun acquire(ctx: Context): FlutterEngine {
         attached = true
         handler.removeCallbacks(release)
-        // The API 29 emulator's ranchu EGL driver intermittently stalls before
-        // first paint with Impeller. Keep the default renderer on real devices.
+        // Use Skia with the emulator's GLES driver on API 29. The Flutter
+        // software surface can crash in the allocator on this x86_64 image.
         val legacyEmulator = Build.VERSION.SDK_INT == 29 && Build.HARDWARE == "ranchu"
-        val flags = if (legacyEmulator) arrayOf("--enable-impeller=false","--enable-software-rendering") else emptyArray<String>()
+        val flags = if (legacyEmulator) arrayOf("--enable-impeller=false") else emptyArray<String>()
         return owner ?: FlutterEngine(ctx.applicationContext,flags).also { owner = it; cache.put(KEY,it) }
     }
 
-    fun busy(ctx: Context, value: Boolean) {
+    private var uploading = false
+    private var downloading = false
+    fun busy(ctx: Context, value: Boolean, upload: Boolean = false) {
         val service = Intent(ctx,TransferService::class.java)
-        if(value) ctx.startForegroundService(service) else ctx.stopService(service)
-        active = value
+        val next = value || (if (upload) downloading else uploading)
+        if (next != active) {
+            if(next) ctx.startForegroundService(service) else ctx.stopService(service)
+        }
+        if(upload) uploading = value else downloading = value
+        active = next
         if (!active && !attached) handler.postDelayed(release, 3000)
     }
 
@@ -45,6 +51,8 @@ object TransferRuntime {
         MethodChannel(engine.dartExecutor.binaryMessenger,"aevor").setMethodCallHandler { call,result ->
             try {
                 when (call.method) {
+                    "sourceOpen", "sourceRead", "sourceClose" -> UploadSource.handle(app,call,result)
+                    "uploadBusy" -> { busy(app,call.arguments==true,true); result.success(null) }
                     "space" -> result.success(app.filesDir.usableSpace)
                     "busy" -> { busy(app,call.arguments==true); result.success(null) }
                     "progress" -> { TransferService.update(call.arguments as Int); result.success(null) }
@@ -56,6 +64,8 @@ object TransferRuntime {
     }
 
     fun timeout(){
+        uploading=false
+        downloading=false
         owner?.let { MethodChannel(it.dartExecutor.binaryMessenger,"aevor").invokeMethod("timeout",null) }
         active=false
         if(!attached) handler.postDelayed(release,5000)
@@ -72,7 +82,7 @@ class TransferService : Service() {
 
     private fun render(percent:Int){
         val message=builder.setProgress(100,percent.coerceIn(0,100),percent<0)
-            .setContentText(if(percent<0) "USB   →   Android" else "USB   →   Android    ·    $percent%").build()
+            .setContentText(if(percent<0) "USB   ↔   Android" else "USB   ↔   Android    ·    $percent%").build()
         startForeground(41,message)
     }
 

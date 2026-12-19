@@ -445,7 +445,11 @@ class _AevorState extends ConsumerState<Aevor> {
                                         ?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                                   Text(
-                                    "${d['fs']}   ·   ${d['shared'] ? t('Chỉ đọc', 'Read only') : t('Chưa chia sẻ', 'Private')}",
+                                    "${d['fs']}   ·   ${d['writable'] == true
+                                        ? t('Đọc và thêm', 'Read and add')
+                                        : d['shared']
+                                        ? t('Chỉ đọc', 'Read only')
+                                        : t('Chưa chia sẻ', 'Private')}",
                                     style: theme.textTheme.bodySmall,
                                   ),
                                 ],
@@ -583,7 +587,7 @@ class _AevorState extends ConsumerState<Aevor> {
           ),
         const Divider(),
         const ListTile(
-          title: Text('Aevor   0.3.1'),
+          title: Text('Aevor   0.4.0'),
           subtitle: Text('Seamless by nature.'),
         ),
       ],

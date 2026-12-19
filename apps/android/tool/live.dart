@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:aevor/services/upload.dart';
 import 'package:aevor/services/link.dart';
 import 'package:dio/dio.dart';
 
@@ -25,6 +27,18 @@ Future<void> main(List<String> argsOnDisk) async {
       }
     }, () {});
     await connected.future.timeout(const Duration(seconds: 5));
+    await Upload(api, 'test', '').folder('Gửi');
+    final block = Uint8List.fromList(
+      List.generate(1024 * 1024, (i) => i % 256),
+    );
+    final tail = Uint8List.fromList(List.generate(256, (i) => i));
+    await Upload(api, 'test', 'Gửi').send(
+      'dữ liệu.bin',
+      2097408,
+      Stream.fromIterable([block, block, tail]),
+      (_) {},
+    );
+    stdout.writeln('PASS folder / multi-chunk upload / SHA256');
     final page = await api.files('test', profile['folder']);
     final entry = (page['items'] as List).singleWhere(
       (e) => e['name'] == 'Tiếng Việt.txt',

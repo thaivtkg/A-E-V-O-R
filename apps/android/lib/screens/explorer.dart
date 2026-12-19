@@ -5,6 +5,7 @@ import '../providers/session.dart';
 import '../services/link.dart';
 import 'library.dart';
 import 'preview.dart';
+import 'send.dart';
 
 class Explorer extends StatefulWidget {
   final Session s;
@@ -246,6 +247,21 @@ class _ExplorerState extends State<Explorer> {
       },
       child: Column(
         children: [
+          if (widget.s.drives.any(
+            (d) => d['id'] == widget.id && d['writable'] == true,
+          ))
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: Text(t('Thêm vào USB', 'Add to USB')),
+                  onPressed: () =>
+                      addToDrive(context, widget.s, widget.id, path),
+                ),
+              ),
+            ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(

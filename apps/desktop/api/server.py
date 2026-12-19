@@ -11,6 +11,7 @@ from collections import OrderedDict
 import pywintypes
 from desktop.usb.files import opened, listing, info, tag, fail, checked
 from transfers.http import download
+from transfers.uploads import Uploads
 
 
 class Pair(BaseModel):
@@ -37,7 +38,10 @@ def bearer(r):
 
 
 def create(state):
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    uploads = Uploads(state)
+    app = FastAPI(
+        docs_url=None, redoc_url=None, openapi_url=None, lifespan=uploads.lifespan
+    )
     base = "/api/v1"
     cache = OrderedDict()
     guard = threading.Lock()
@@ -74,6 +78,10 @@ def create(state):
     @app.exception_handler(OSError)
     @app.exception_handler(pywintypes.error)
     async def disk(r, e):
+        if isinstance(e, FileExistsError):
+            return JSONResponse({"detail": "ALREADY_EXISTS"}, 409)
+        if getattr(e, "winerror", 0) in (39, 112) or getattr(e, "errno", 0) == 28:
+            return JSONResponse({"detail": "INSUFFICIENT_STORAGE"}, 507)
         if getattr(e, "winerror", 0) in (2, 3):
             return JSONResponse({"detail": "FILE_NOT_FOUND"}, 404)
         return JSONResponse({"detail": "PERMISSION_DENIED"}, 403)
@@ -82,6 +90,8 @@ def create(state):
         t = bearer(r)
         state.authenticate(r.client.host, t)
         return t
+
+    uploads.register(app, base, auth)
 
     @app.get(base + "/health")
     def health():
@@ -101,11 +111,11 @@ def create(state):
 
     @app.get(base + "/status")
     def status(t=Depends(auth)):
-        return dict(**state.health, paused=state.paused, drives=state.drives())
+        return dict(**state.health, paused=state.paused, drives=drives(t))
 
     @app.get(base + "/drives")
     def drives(t=Depends(auth)):
-        return state.drives()
+        return state.drives((state.db.lookup(t) or [None])[0])
 
     @app.get(base + "/files/search")
     @app.get(base + "/files")

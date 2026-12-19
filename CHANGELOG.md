@@ -1,3 +1,9 @@
+# 0.4.0
+- Cấp quyền thêm tệp và tạo thư mục theo từng cặp thiết bị và phân vùng. Mặc định chỉ đọc.
+- Gửi một hoặc nhiều tệp, ảnh, video bằng bộ chọn tài liệu Android. Hiển thị tiến độ, hủy lượt gửi và kiểm tra SHA-256 trước khi công bố tệp.
+- Ghi tệp tạm trực tiếp trên USB, giới hạn bốn phiên, kiểm tra dung lượng và FAT32, từ chối tên trùng.
+- Cấu hình mặc định cho Flutter, SDK Android và AVD trên ổ D.
+
 # 0.3.2
 - Tách Flutter, Android SDK và AVD khỏi thư mục dự án. Nạp đường dẫn theo phiên với scripts/env.ps1.
 - Tách APK theo CPU và nén thư viện native. Android giải nén các thư viện khi cài đặt.

@@ -36,11 +36,22 @@ class State:
                 if old.get(i) != v:
                     self.event("usb.updated" if i in old else "usb.connected", drive=i)
 
-    def drives(self):
+    def writable(self, drive, device):
+        return bool(
+            device
+            and drive in self.volumes
+            and not self.paused
+            and self.db.get(drive) == "1"
+            and self.db.get(f"write:{drive}:{device}") == "1"
+            and any(d["id"] == device for d in self.db.devices())
+        )
+
+    def drives(self, device=None):
         return [
             dict(
                 {k: v for k, v in d.items() if k != "root"},
                 shared=not self.paused and self.db.get(i) == "1",
+                writable=self.writable(i, device),
             )
             for i, d in self.volumes.items()
         ]

@@ -1,3 +1,12 @@
+# Aevor 0.4.0
+
+- 32 bài pytest qua trên Windows x64. Bao gồm quyền theo thiết bị, thu hồi, cấm thoát thư mục, FAT32, giới hạn dung lượng, hủy, mất ổ, trùng tên khi hoàn tất, checksum sai và tệp rỗng. Còn cảnh báo Starlette về httpx của TestClient. EXE qua --smoke, Inno Setup biên dịch thành công.
+- 12 bài Flutter qua và dart analyze không báo lỗi. Kiểm thử Dart kết nối Uvicorn thật qua loopback, từ chối pin sai, ghép QR, WSS, tạo thư mục, tải lên nhiều phần, đối chiếu dữ liệu, tải xuống Unicode và Range với If-Match.
+- USB NTFS vật lý qua FastAPI TestClient và Store tạm. Đọc thư mục gốc, xác nhận chỉ đọc mặc định, cho phép ghi, tạo thư mục ngẫu nhiên, gửi 2.097.463 byte, từ chối ghi đè, tải lại và so sánh SHA-256. Đã dọn thư mục thử.
+- apksigner xác minh ba APK. Android 10 x86_64 ghép QR qua camera máy ảo và máy chủ thử thư mục NTFS riêng. Sau cập nhật APK vẫn giữ ghép nối. Tạo thư mục Demo, gửi Aevor040.bin 16 MiB từ trình chọn Android khi về Home. Tải ngược về thư viện và xuất sang Downloads. SHA-256 nguồn, đích và bản xuất cùng là `341aacac661ccb210720bedaa9ead5d668fe5ea41a73532fc147c71e34040df1`.
+- Máy ảo API 29 hai lõi từng gặp SIGSEGV trong luồng 1.raster khi mở lạnh. Năm lần kiểm tra giao diện tiếp theo qua. Khi thử lặp nhanh hơn, công cụ kiểm tra focus không đọc được trường cần thiết và máy ảo thoát. Sau khi khởi động lại với -gpu software -cores 1, cùng APK qua 5/5 lần mở lạnh, tự kết nối lại và tạo thêm thư mục QA040. Chưa xác định được nguyên nhân gốc của lỗi native.
+- Chưa kiểm thử điện thoại ARM thật qua LAN tới EXE đóng gói, cài đặt Windows trên máy sạch, hay tắt màn hình lâu. Bản này chưa có gửi cây thư mục, nhận Share Intent hoặc tiếp tục phiên gửi sau khi rút ổ.
+
 # Aevor 0.3.0 · APK release versionCode 3
 
 Cùng một APK ký v2 đã cài cập nhật qua ADB trên Android Emulator API 29 x86_64 với GPU host. Máy ảo ranchu API 29 dùng tùy chọn Flutter software rendering và tắt Impeller. Thiết bị khác giữ renderer mặc định. Flutter cảnh báo tùy chọn tắt Impeller sẽ bị loại bỏ trong tương lai.

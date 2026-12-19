@@ -2,7 +2,7 @@ param([ValidateSet('scan','weigh')][string]$Mode = 'scan')
 $ErrorActionPreference = 'Stop'
 Push-Location (Split-Path $PSScriptRoot)
 try {
-    $tools = if ($env:AEVOR_TOOLS) { $env:AEVOR_TOOLS } else { 'E:\Tools\Aevor' }
+    $tools = if ($env:AEVOR_TOOLS) { $env:AEVOR_TOOLS } else { 'D:\Android' }
     $prefix = Join-Path $tools 'shrink'
     $cli = Join-Path $prefix 'node_modules\.bin\shrink-anything.cmd'
     if (!(Test-Path $cli)) {

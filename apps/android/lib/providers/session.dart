@@ -5,12 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import '../services/link.dart';
+import '../services/upload.dart';
 import '../services/queue.dart';
 
 final sessionProvider = ChangeNotifierProvider((ref) => Session());
 
 class Session extends ChangeNotifier with WidgetsBindingObserver {
   final downloads = Queue();
+  Upload? upload;
   Json config = {}, peers = {};
   Link? link;
   List<Json> drives = [];
@@ -40,6 +42,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
       initialized = true;
       native.setMethodCallHandler((call) async {
         if (call.method == 'timeout') {
+          upload?.cancel.cancel();
           downloads.timeout();
           return;
         }

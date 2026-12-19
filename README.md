@@ -1,7 +1,7 @@
-# Aevor 0.3.2
+# Aevor 0.4.0
 Seamless by nature.
 
-Aevor cho phép Android duyệt và tải từ USB đã được cấp quyền trên Windows, chỉ đọc qua mạng LAN. Đây là bản thử nghiệm. Xem [kết quả và giới hạn](docs/testing.md) trước khi sử dụng với dữ liệu quan trọng.
+Aevor cho phép Android duyệt và truyền tập tin hai chiều qua mạng LAN với USB được chia sẻ trên Windows. Quyền mặc định là chỉ đọc. Đây là bản thử nghiệm. Xem [kết quả và giới hạn](docs/testing.md) trước khi sử dụng với dữ liệu quan trọng.
 
 ## Cài đặt và ghép nối
 Repo chứa mã nguồn. Xem [hướng dẫn build](docs/build.md) để tạo các gói trong `dist`. SDK, máy ảo và khóa ký được lưu riêng.
@@ -19,8 +19,16 @@ Bắt đầu tải khi ứng dụng đang mở. Trên Android 13 trở lên hãy
 
 Khi buộc dừng trong Cài đặt Android, hệ điều hành sẽ dừng cả dịch vụ. Mở lại ứng dụng để đọc hàng đợi SQLite, xác minh ETag và tải tiếp. Không xóa dữ liệu ứng dụng để xử lý gián đoạn. Android có thể giới hạn thời gian chạy nền và nhà sản xuất có thể có chính sách riêng.
 
+## Gửi từ Android sang USB
+
+1. Cập nhật cả hai ứng dụng lên 0.4.0. Trong **Thiết bị USB** trên Windows, bật đọc cho phân vùng đích. Sau khi ghép nối, đánh dấu **Cho phép thêm tệp và thư mục** bên cạnh đúng điện thoại trên phân vùng đó. Bỏ dấu để dừng cấp quyền. Thu hồi quyền đọc sẽ xóa quyền thêm của mọi điện thoại trên phân vùng.
+2. Trên Android mở ổ có nhãn **Đọc và thêm**, vào thư mục đích, chọn **Thêm vào USB**. Có thể tạo thư mục hoặc chọn nhiều tệp, ảnh và video trong trình chọn Android. Chỉ chọn tài liệu cục bộ có kích thước xác định để hoạt động ngoại tuyến.
+3. Ứng dụng gửi tuần tự. Nếu trùng tên hoặc lỗi, lượt gửi dừng, các tệp đã hoàn tất vẫn còn trên USB. Kiểm tra đích và chọn lại các tệp chưa gửi. Không thể ghi đè, sửa hay xóa tệp gốc. Mọi thiết bị có quyền đọc phân vùng đều xem được tệp mới.
+
+Chỉ rút USB an toàn sau khi hoàn tất. Phiên gửi hỗ trợ thử lại khi mất phản hồi ngắn. Nếu rút USB, buộc dừng ứng dụng hoặc khởi động lại máy chủ, hãy gửi lại từ đầu. Tệp tạm .aevor-<id>.part có thể còn trên USB nếu bị ngắt đột ngột. Không xóa tệp tạm khi Aevor đang truyền. Chỉ cấp quyền thêm cho thiết bị tin cậy vì tệp gửi lên có thể chiếm dung lượng và chứa mã thực thi.
+
 ## Khi không kết nối được
-- Thoát hoàn toàn bản cũ trong khay rồi khởi chạy đúng EXE 0.3.0. Nếu thấy thông báo ứng dụng đã chạy, kiểm tra biểu tượng khay. Trong Cài đặt, chọn Cho phép Aevor qua Firewall khi dùng mạng riêng tin cậy. Quy tắc chỉ áp dụng cho đường dẫn EXE hiện tại, mạng Private và cùng subnet. Xác nhận UAC nếu bạn muốn thêm quy tắc. Để gỡ quy tắc do nút này tạo, vào Windows Defender Firewall Advanced Security và xóa các quy tắc Aevor-LAN-TCP/UDP có hậu tố của đúng chương trình.
+- Thoát hoàn toàn bản cũ trong khay rồi khởi chạy đúng EXE 0.4.0. Nếu thấy thông báo ứng dụng đã chạy, kiểm tra biểu tượng khay. Trong Cài đặt, chọn Cho phép Aevor qua Firewall khi dùng mạng riêng tin cậy. Quy tắc chỉ áp dụng cho đường dẫn EXE hiện tại, mạng Private và cùng subnet. Xác nhận UAC nếu bạn muốn thêm quy tắc. Để gỡ quy tắc do nút này tạo, vào Windows Defender Firewall Advanced Security và xóa các quy tắc Aevor-LAN-TCP/UDP có hậu tố của đúng chương trình.
 - Nhấn biểu tượng QR trên Android để quét lại dù đang tự kết nối. Quét QR không phụ thuộc tìm kiếm mDNS nhưng hai máy vẫn cần giao tiếp TCP. Chọn địa chỉ Wi-Fi/Ethernet hiện trên Tổng quan nếu nhập thủ công.
 - Kiểm tra máy tính đang thức, Aevor còn trong khay, USB đọc được bằng Windows, chia sẻ đang bật. Xem địa chỉ trên Tổng quan.
 - Máy tính có thể dùng Ethernet và điện thoại dùng Wi-Fi. Router hay hotspot phải định tuyến giữa hai thiết bị. Tránh mạng khách, AP Isolation và VPN chặn LAN. Không cần Internet để chạy.

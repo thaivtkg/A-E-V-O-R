@@ -336,7 +336,7 @@ class Window(QWidget):
                 (
                     "●   " + t("Đã tạm dừng", "Paused")
                     if s.paused
-                    else "●   " + t("Chỉ đọc", "Read only")
+                    else "●   " + t("Theo quyền thiết bị", "Device permissions")
                 )
                 + "     ·     TLS     ·     "
                 + str(s.clients)
@@ -396,6 +396,26 @@ class Window(QWidget):
                     else t("Cho phép đọc USB này", "Allow read access"),
                     lambda _, i=i, on=on: self.share(i, on),
                 )
+                if on and index == 1:
+                    for device in s.db.devices():
+                        uid = device["id"]
+                        box = QCheckBox(
+                            t(
+                                "Cho phép thêm tệp và thư mục",
+                                "Allow new files and folders",
+                            )
+                            + " · "
+                            + device["name"]
+                            + " · "
+                            + uid[:8]
+                        )
+                        box.setChecked(s.db.get(f"write:{i}:{uid}") == "1")
+                        box.toggled.connect(
+                            lambda value, drive=i, user=uid: self.write_access(
+                                drive, user, value
+                            )
+                        )
+                        col.addWidget(box)
         if index == 2:
             if not s.db.devices():
                 label(t("Chưa ghép nối", "No devices paired"))
@@ -451,7 +471,7 @@ class Window(QWidget):
                 )
         if index == 6:
             label(
-                "Aevor   0.3.2\nSeamless by nature.\n\nHTTPS   ·   DNS-SD   ·   v1\nSHA-256\n"
+                "Aevor   0.4.0\nSeamless by nature.\n\nHTTPS   ·   DNS-SD   ·   v1\nSHA-256\n"
                 + s.fp
             )
         col.addStretch()
@@ -518,8 +538,15 @@ class Window(QWidget):
         self.s.db.revoke(i)
         self.render(2)
 
+    def write_access(self, drive, user, enabled):
+        self.s.db.set(f"write:{drive}:{user}", "1" if enabled else "0")
+        self.s.event("usb.updated", drive=drive)
+
     def share(self, i, on):
         self.s.db.set(i, "0" if on else "1")
+        if on:
+            for device in self.s.db.devices():
+                self.s.db.set(f"write:{i}:{device['id']}", "0")
         self.s.event("usb.updated", drive=i)
 
     def pause(self):

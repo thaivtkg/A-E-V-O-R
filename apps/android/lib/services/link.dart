@@ -98,7 +98,7 @@ class Link {
     final opening = WebSocket.connect(
       'wss://$ip:$port/api/v1/events',
       customClient: client,
-      headers: {if (auth != null) 'Authorization': auth},
+      headers: {'Authorization': ?auth},
     );
     final socket = await opening.timeout(
       const Duration(seconds: 7),

@@ -8,6 +8,48 @@ from ui.tray import event_notice
 from ui.window import Window
 
 
+def test_write_grant_per_device(monkeypatch):
+    from PySide6.QtWidgets import QCheckBox
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    s = State(Store(":memory:"), "123")
+    token = s.db.pair(s.db.issue(), "Android")
+    uid = s.db.lookup(token)[0]
+    s.update(
+        {
+            "usb": dict(
+                id="usb",
+                name="Test",
+                letter="F:",
+                fs="NTFS",
+                used=0,
+                total=100,
+                free=100,
+            )
+        }
+    )
+    s.db.set("usb", "1")
+    w = Window(s, Event(), str(Path(__file__).parents[1] / "aevor.ico"))
+    try:
+        w.render(1)
+        app.processEvents()
+        box = next(
+            b for b in w.scroll.widget().findChildren(QCheckBox) if uid[:8] in b.text()
+        )
+        assert not box.isChecked()
+        box.click()
+        assert s.writable("usb", uid)
+        w.share("usb", True)
+        w.share("usb", False)
+        assert not s.writable("usb", uid)
+    finally:
+        w.timer.stop()
+        w.hide()
+        w.tray.hide()
+        s.db.db.close()
+
+
 def test_restoring_from_tray_displays_changes_while_hidden(monkeypatch):
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])

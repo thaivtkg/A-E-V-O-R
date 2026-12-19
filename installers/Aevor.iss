@@ -1,6 +1,6 @@
 [Setup]
 AppName=Aevor
-AppVersion=0.3.2
+AppVersion=0.4.0
 DefaultDirName={localappdata}\Programs\Aevor
 PrivilegesRequired=lowest
 OutputDir=..\dist

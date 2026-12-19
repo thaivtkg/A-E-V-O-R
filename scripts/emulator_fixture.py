@@ -91,6 +91,20 @@ def run():
                         state.update({})
                     if action == "attach":
                         state.update({"test": volume})
+                    if action == "grant":
+                        for device in db.devices():
+                            db.set("write:test:" + device["id"], "1")
+                        state.event("usb.updated", drive="test")
+                    if action == "verify":
+                        import hashlib
+
+                        for file in folder.rglob("*.bin"):
+                            with file.open("rb") as stream:
+                                print(
+                                    file.stat().st_size,
+                                    hashlib.file_digest(stream, "sha256").hexdigest(),
+                                    flush=True,
+                                )
                     if action == "qr":
                         qr()
                 time.sleep(0.5)
