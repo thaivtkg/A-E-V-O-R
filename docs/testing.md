@@ -76,3 +76,5 @@ Windows x64 đạt 19 bài pytest và EXE qua --smoke trước khi biên dịch 
 Android 10 x86_64 cài cập nhật APK release, mở lạnh hai lần và quét QR qua camera máy ảo. Máy chủ thử loopback dùng thư mục NTFS tạm. Đọc được thư mục Dữ liệu, tải Range.bin 32 MiB qua TransferService khi ở màn hình chính và xuất từ thư viện ra Downloads. SHA-256 trùng nguồn `e09320c5b00b34bb704802136c599a95b3996332ba84d7c7f21112b6231b6bd0`. Gỡ rồi gắn lại ổ thử cập nhật trạng thái trên Android.
 
 Chưa thử phần cứng ARM, USB thật, mDNS trên LAN hoặc cài đặt Windows sạch ở bản này.
+
+Sau khi chuyển SDK ra ngoài dự án, build lại Windows và ba APK thành công. AVD Android 10 x86_64 gặp một lần SIGSEGV ở luồng 1.raster khi chạy với GPU host. Khởi động lại máy ảo bằng `-gpu software`, cùng APK qua 5/5 lần mở lạnh. Chưa xác định nguyên nhân gốc của lỗi ở chế độ host.

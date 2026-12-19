@@ -36,7 +36,7 @@ Máy phát triển dùng chung build-tools và platform-tools qua liên kết t�
 ```powershell
 $env:ANDROID_HOME = 'D:\Android\Sdk'
 $env:ANDROID_SDK_ROOT = $env:ANDROID_HOME
-& "$env:ANDROID_HOME\emulator\emulator.exe" -avd Aevor -port 5572 -no-snapshot -gpu host
+& "$env:ANDROID_HOME\emulator\emulator.exe" -avd Aevor -port 5572 -no-snapshot -gpu software
 ```
 
 Sau khi sao chép APK ra dist, có thể chạy `flutter clean` rồi `flutter pub get --offline` trong apps/android để thu hồi dung lượng build. Lần build sau sẽ tạo lại thư mục này.
@@ -44,6 +44,6 @@ Sau khi sao chép APK ra dist, có thể chạy `flutter clean` rồi `flutter p
 Kết quả trong dist. Android ký bằng khóa riêng tạo ở %LOCALAPPDATA%\AevorSigning, mật khẩu bảo vệ bởi DPAPI. Giữ khóa và tài khoản Windows để có thể cập nhật APK mà không cần gỡ ứng dụng. Không phân phối tệp khóa. Kiểm tra với `apksigner verify --verbose dist/Aevor.apk`. Sau khi thay đổi mã, build lại và tính lại checksum.
 
 ## Thử trên máy ảo
-Dùng Android Emulator có camera sau imagefile, AVD riêng. Chạy `scripts/emulator_fixture.py` bằng Python venv. Máy chủ thử chỉ bind loopback, sinh thư mục tạm tách biệt, camera.png trong thư mục aevor-qa do script in ra, ánh xạ 10.0.2.2 của emulator. Khởi động emulator với `-camera-back imagefile:<đường dẫn ngắn không khoảng trắng tới camera.png> -gpu host`. Ghi một trong các từ qr, remove, attach, exit vào aevor-qa/qa-command để lần lượt cấp lại QR trước khi mở camera, gỡ ổ thử, gắn lại hoặc tắt. Mã thử độc lập, không có trong sản phẩm.
+Dùng Android Emulator có camera sau imagefile, AVD riêng. Chạy `scripts/emulator_fixture.py` bằng Python venv. Máy chủ thử chỉ bind loopback, sinh thư mục tạm tách biệt, camera.png trong thư mục aevor-qa do script in ra, ánh xạ 10.0.2.2 của emulator. Khởi động emulator với `-camera-back imagefile:<đường dẫn ngắn không khoảng trắng tới camera.png> -gpu software`. Ghi một trong các từ qr, remove, attach, exit vào aevor-qa/qa-command để lần lượt cấp lại QR trước khi mở camera, gỡ ổ thử, gắn lại hoặc tắt. Mã thử độc lập, không có trong sản phẩm.
 
 Sau khi cài APK, dùng `python scripts/check_android_start.py --serial emulator-5572 --runs 5` với AVD thử riêng và không có lượt tải cần giữ. Công cụ buộc dừng ứng dụng cho từng vòng, khởi động qua Activity Manager và kiểm tra cây giao diện Android. Thay số cổng theo AVD. Bản 0.3.0 dùng software rendering bên trong Flutter trên AVD ranchu API 29, kể cả khi AVD dùng GPU host. Gradle giới hạn heap 3 GiB và hai worker để có thể chạy cùng máy ảo. Không dùng máy chủ này để chia sẻ dữ liệu cá nhân.
