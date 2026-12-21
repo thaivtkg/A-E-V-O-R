@@ -70,6 +70,7 @@ class Window(QWidget):
         self.page = 0
         self.seq = 0
         self.addr = []
+        self.log_filter = "all"
         self.row = QHBoxLayout(self)
         self.row.setContentsMargins(0, 0, 0, 0)
         self.nav = QFrame()
@@ -149,6 +150,16 @@ class Window(QWidget):
  QFrame#rail QPushButton:hover,QFrame#rail QPushButton:checked {{background:{selected};color:{self.accent};font-weight:600}}
  QPushButton#primary {{background:#979AFC;color:#101220;border-color:#979AFC;font-weight:600}}
  QPushButton#primary:hover {{background:#A5B4FC}}
+ QPushButton#chip {{padding:7px 12px;border-radius:9px;font-size:9.5pt}}
+ QPushButton#chip:checked {{background:{selected};color:{self.accent};border-color:{self.accent};font-weight:600}}
+ QLabel#log_time {{color:{muted};font-family:"Consolas","Segoe UI";font-size:9.5pt}}
+ QLabel#log_error {{background:{'#3B1820' if dark else '#FEE2E2'};color:{'#FCA5A5' if dark else '#B91C1C'};border-radius:6px;padding:2px 8px;font-size:8.5pt;font-weight:700}}
+ QLabel#log_warning {{background:{'#3A2A12' if dark else '#FEF3C7'};color:{'#FCD34D' if dark else '#B45309'};border-radius:6px;padding:2px 8px;font-size:8.5pt;font-weight:700}}
+ QLabel#log_info {{background:{'#182942' if dark else '#DBEAFE'};color:{'#93C5FD' if dark else '#1D4ED8'};border-radius:6px;padding:2px 8px;font-size:8.5pt;font-weight:700}}
+ QCheckBox {{background:transparent;spacing:10px;padding:6px 4px;font-weight:500}}
+ QCheckBox::indicator {{width:20px;height:20px;border-radius:6px;border:2px solid {muted};background:{bg}}}
+ QCheckBox::indicator:hover {{border-color:{self.accent}}}
+ QCheckBox::indicator:checked {{background:#8B8DF8;border-color:#8B8DF8}}
  QProgressBar {{background:{border};border-radius:4px;max-height:8px}}
  QProgressBar::chunk {{background:#8B8DF8;border-radius:4px}}
  """)
@@ -396,8 +407,26 @@ class Window(QWidget):
                     else t("Cho phép đọc USB này", "Allow read access"),
                     lambda _, i=i, on=on: self.share(i, on),
                 )
-                if on and index == 1:
-                    for device in s.db.devices():
+                if on:
+                    perms = section()
+                    line(
+                        perms,
+                        t(
+                            "Quyền thêm tệp và thư mục từ điện thoại",
+                            "Allow adding files and folders from phone",
+                        ),
+                        "heading",
+                    )
+                    devices = s.db.devices()
+                    if not devices:
+                        line(
+                            perms,
+                            t(
+                                "Ghép nối điện thoại để cấp quyền thêm tệp và thư mục vào ổ USB này.",
+                                "Pair a phone to grant permission to add files and folders to this USB drive.",
+                            ),
+                        )
+                    for device in devices:
                         uid = device["id"]
                         box = QCheckBox(
                             t(
@@ -415,7 +444,7 @@ class Window(QWidget):
                                 drive, user, value
                             )
                         )
-                        col.addWidget(box)
+                        perms.addWidget(box)
         if index == 2:
             if not s.db.devices():
                 label(t("Chưa ghép nối", "No devices paired"))
@@ -430,11 +459,66 @@ class Window(QWidget):
                 meter(n, total)
         if index == 4:
             with s.lock:
-                events = list(s.history)
-            label(
-                "\n".join(e["time"] + "     " + e["type"] for e in reversed(events))
-                or "—"
-            )
+                events = list(reversed(s.history))
+            counts = {
+                "all": len(events),
+                "error": sum(1 for e in events if e.get("level") == "error"),
+                "warning": sum(1 for e in events if e.get("level") == "warning"),
+                "info": sum(1 for e in events if e.get("level", "info") == "info"),
+            }
+            bar = QHBoxLayout()
+            bar.setSpacing(8)
+            for key, vi_name, en_name in [
+                ("all", "Tất cả", "All"),
+                ("error", "Lỗi", "Error"),
+                ("warning", "Cảnh báo", "Warning"),
+                ("info", "Thông tin", "Info"),
+            ]:
+                btn = QPushButton(f"{t(vi_name, en_name)} ({counts[key]})")
+                btn.setObjectName("chip")
+                btn.setCheckable(True)
+                btn.setChecked(self.log_filter == key)
+                btn.clicked.connect(lambda _, k=key: self.set_log_filter(k))
+                bar.addWidget(btn)
+            bar.addStretch()
+            clear_btn = QPushButton(t("Xóa nhật ký", "Clear"))
+            clear_btn.setObjectName("chip")
+            clear_btn.setEnabled(bool(events))
+            clear_btn.clicked.connect(self.clear_logs)
+            bar.addWidget(clear_btn)
+            col.addLayout(bar)
+            shown = [
+                e
+                for e in events
+                if self.log_filter == "all" or e.get("level", "info") == self.log_filter
+            ]
+            box = section()
+            if not shown:
+                line(
+                    box,
+                    t("Chưa có hoạt động nào.", "No activity recorded."),
+                    "sub",
+                )
+            for e in shown:
+                level = e.get("level", "info")
+                if level not in ("error", "warning", "info"):
+                    level = "info"
+                row = QHBoxLayout()
+                row.setSpacing(10)
+                ts = QLabel(e.get("time", ""))
+                ts.setObjectName("log_time")
+                ts.setFixedWidth(72)
+                badge = QLabel(level.upper())
+                badge.setObjectName(f"log_{level}")
+                badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                badge.setFixedWidth(76)
+                msg = QLabel(self.format_event(e))
+                msg.setTextFormat(Qt.TextFormat.PlainText)
+                msg.setWordWrap(True)
+                row.addWidget(ts)
+                row.addWidget(badge)
+                row.addWidget(msg, 1)
+                box.addLayout(row)
         if index == 5:
             for title, values, current, fn in [
                 (
@@ -533,6 +617,97 @@ class Window(QWidget):
     def language(self, n):
         self.s.db.set("lang", "en" if n else "vi")
         self.setup()
+
+    def set_log_filter(self, level):
+        self.log_filter = level
+        self.render(4)
+
+    def clear_logs(self):
+        self.s.clear_history()
+        self.render(4)
+
+    def format_event(self, e):
+        t = self.tr2
+        kind = e.get("type", "")
+        drive_name = e.get("name")
+        letter = e.get("letter")
+        if not drive_name and e.get("drive") in self.s.volumes:
+            vol = self.s.volumes[e["drive"]]
+            drive_name = vol.get("name")
+            letter = vol.get("letter")
+        drive_label = ""
+        if drive_name and letter:
+            drive_label = f" · {drive_name} ({letter})"
+        elif drive_name:
+            drive_label = f" · {drive_name}"
+        elif letter:
+            drive_label = f" · {letter}"
+        file_name = e.get("file")
+        file_label = f" · {file_name}" if file_name else ""
+        direction = e.get("direction")
+
+        if kind == "server.connected":
+            return t("Điện thoại đã kết nối", "Phone connected")
+        if kind == "server.disconnected":
+            return t("Điện thoại đã ngắt kết nối", "Phone disconnected")
+        if kind == "usb.connected":
+            return t("Đã kết nối ổ USB", "USB drive connected") + drive_label
+        if kind == "usb.disconnected":
+            return t("Đã ngắt kết nối ổ USB", "USB drive disconnected") + drive_label
+        if kind == "usb.updated":
+            return (
+                t("Cập nhật trạng thái hoặc quyền USB", "USB status or access updated")
+                + drive_label
+            )
+        if kind == "files.changed":
+            return (
+                t("Nội dung trên USB có thay đổi", "Files changed on USB")
+                + file_label
+                + drive_label
+            )
+        if kind == "transfer.started":
+            if direction == "upload":
+                return (
+                    t("Bắt đầu nhận tệp từ điện thoại", "Receiving file from phone")
+                    + file_label
+                )
+            if direction == "download":
+                return (
+                    t("Bắt đầu gửi tệp tới điện thoại", "Sending file to phone")
+                    + file_label
+                )
+            return t("Bắt đầu truyền tệp", "Transfer started") + file_label
+        if kind == "transfer.completed":
+            if direction == "upload":
+                return (
+                    t("Đã nhận xong tệp từ điện thoại", "Received file from phone")
+                    + file_label
+                )
+            if direction == "download":
+                return (
+                    t("Đã gửi xong tệp tới điện thoại", "Sent file to phone")
+                    + file_label
+                )
+            return t("Truyền tệp hoàn tất", "Transfer completed") + file_label
+        if kind == "transfer.failed":
+            if direction == "upload":
+                return (
+                    t(
+                        "Nhận tệp từ điện thoại bị gián đoạn",
+                        "Upload from phone interrupted",
+                    )
+                    + file_label
+                )
+            if direction == "download":
+                return (
+                    t(
+                        "Gửi tệp tới điện thoại bị gián đoạn",
+                        "Download to phone interrupted",
+                    )
+                    + file_label
+                )
+            return t("Truyền tệp bị gián đoạn", "Transfer interrupted") + file_label
+        return kind
 
     def revoke(self, i):
         self.s.db.revoke(i)

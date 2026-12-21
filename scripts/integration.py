@@ -32,6 +32,8 @@ with tempfile.TemporaryDirectory() as tmp:
     db.set("test", "1")
     (p / "Tiếng Việt.txt").write_bytes(b"0123456789")
     large = "--large" in sys.argv
+    upload_large = "--upload-large" in sys.argv
+    blocks = 1152
     if large:
         import hashlib, msvcrt
 
@@ -69,6 +71,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 ips=["127.0.0.1"],
                 folder="",
                 large=large,
+                uploadLarge=upload_large,
+                blocks=blocks,
             )
             dart = shutil.which("dart")
             if not dart:
@@ -86,9 +90,19 @@ with tempfile.TemporaryDirectory() as tmp:
                 input=json.dumps(qr) + "\n",
                 text=True,
                 check=True,
-                timeout=360,
+                timeout=900 if upload_large else 360,
             )
             assert (p / "Gửi" / "dữ liệu.bin").read_bytes() == bytes(range(256)) * 8193
+            if upload_large:
+                import hashlib
+                expected = hashlib.sha256()
+                block = bytes(range(256)) * 4096
+                for i in range(blocks):
+                    expected.update(i.to_bytes(4, "big") + block[4:])
+                expected.update(bytes(range(256)))
+                with (p / "Gửi" / "large-upload.bin").open("rb") as uploaded:
+                    assert hashlib.file_digest(uploaded, "sha256").digest() == expected.digest()
+                print("PASS 1152 MiB + 256 bytes upload SHA256")
             if large:
                 with (
                     (p / "large.bin").open("rb") as a,

@@ -3,6 +3,13 @@ import threading, time, socket
 from fastapi import HTTPException
 
 
+_EVENT_LEVELS = {
+    "transfer.failed": "error",
+    "server.disconnected": "warning",
+    "usb.disconnected": "warning",
+}
+
+
 class State:
     def __init__(self, store, fp):
         self.db = store
@@ -19,22 +26,53 @@ class State:
         self.watched = {}
         self.addresses = []
 
-    def event(self, kind, **data):
+    def event(self, kind, level=None, **data):
         with self.lock:
             self.serial += 1
             self.history.append(
-                dict(seq=self.serial, type=kind, time=time.strftime("%H:%M:%S"), **data)
+                dict(
+                    seq=self.serial,
+                    type=kind,
+                    level=level or _EVENT_LEVELS.get(kind, "info"),
+                    time=time.strftime("%H:%M:%S"),
+                    **data,
+                )
             )
+
+    def clear_history(self):
+        with self.lock:
+            self.history.clear()
 
     def update(self, volumes):
         with self.lock:
             old = self.volumes
             self.volumes = volumes
             for i in old.keys() - volumes.keys():
-                self.event("usb.disconnected", drive=i)
+                prev = old[i]
+                self.event(
+                    "usb.disconnected",
+                    drive=i,
+                    name=prev.get("name"),
+                    letter=prev.get("letter"),
+                )
             for i, v in volumes.items():
-                if old.get(i) != v:
-                    self.event("usb.updated" if i in old else "usb.connected", drive=i)
+                if i not in old:
+                    self.event(
+                        "usb.connected",
+                        drive=i,
+                        name=v.get("name"),
+                        letter=v.get("letter"),
+                    )
+                else:
+                    prev = old[i]
+                    meta = ("name", "letter", "fs", "root")
+                    if any(prev.get(k) != v.get(k) for k in meta):
+                        self.event(
+                            "usb.updated",
+                            drive=i,
+                            name=v.get("name"),
+                            letter=v.get("letter"),
+                        )
 
     def writable(self, drive, device):
         return bool(

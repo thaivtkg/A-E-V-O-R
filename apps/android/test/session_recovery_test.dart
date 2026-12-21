@@ -93,6 +93,13 @@ void main() {
       expect(requests, greaterThanOrEqualTo(1));
       expect(api.listenCalls, 1);
       expect(session.link, same(api));
+
+      // While picking files to upload, backgrounding must not disconnect.
+      session.picking = true;
+      session.didChangeAppLifecycleState(AppLifecycleState.paused);
+      expect(session.foreground, isTrue);
+      expect(api.disconnectCalls, 1);
+      session.picking = false;
     } finally {
       session.dispose();
     }

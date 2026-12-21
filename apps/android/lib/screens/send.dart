@@ -1,54 +1,10 @@
 import 'dart:async';
-import 'package:dio/dio.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../providers/session.dart';
 import '../services/queue.dart' show native;
 import '../services/upload.dart';
 
-String uploadError(Object e, Session s) {
-  final t = s.tr;
-  final data = e is DioException ? e.response?.data : null;
-  final code = data is Map ? data['detail'] : null;
-  final diagnostic = e is DioException
-      ? (e.response?.statusCode?.toString() ?? e.type.name)
-      : e.runtimeType.toString();
-  return switch (code) {
-    'ALREADY_EXISTS' => t(
-      'Tên đã tồn tại. Hãy chọn tên hoặc thư mục khác.',
-      'Already exists. Choose another name or folder.',
-    ),
-    'INVALID_PATH' || 'INVALID_REQUEST' => t(
-      'Tên không hợp lệ trên Windows',
-      'Invalid Windows name',
-    ),
-    'INSUFFICIENT_STORAGE' => t(
-      'USB không đủ chỗ trống',
-      'Insufficient USB space',
-    ),
-    'FILE_TOO_LARGE' => t(
-      'Tệp vượt giới hạn FAT32',
-      'File exceeds FAT32 limit',
-    ),
-    'WRITE_DENIED' || 'PERMISSION_DENIED' => t(
-      'Kiểm tra quyền ghi trên Windows',
-      'Check write permission on Windows',
-    ),
-    'USB_NOT_CONNECTED' => t('USB đã bị rút', 'USB removed'),
-    'CHECKSUM_MISMATCH' => t(
-      'Dữ liệu không khớp. Hãy gửi lại.',
-      'Checksum mismatch. Try again.',
-    ),
-    _ when e is PlatformException => t(
-      'Không thể đọc nguồn hoặc chạy dịch vụ nền',
-      'Cannot read source or start background service',
-    ),
-    _ => t(
-      'Gián đoạn ($diagnostic). Kiểm tra thư mục đích trước khi thử lại.',
-      'Interrupted ($diagnostic). Check the destination before retrying.',
-    ),
-  };
-}
+String uploadError(Object e, Session s) => uploadErrorMessage(e, s.tr);
 
 Future<void> addToDrive(
   BuildContext context,
@@ -123,17 +79,16 @@ Future<void> addToDrive(
   if (action == null || !context.mounted || s.upload != null || !writable()) {
     return;
   }
-  final job = Upload(api, drive, path);
-  s.upload = job;
-  var sent = 0;
   void message(String text) {
     if (messenger.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(text)));
     }
   }
 
-  try {
-    if (action == 2) {
+  if (action == 2) {
+    final job = Upload(api, drive, path);
+    s.upload = job;
+    try {
       var input = '';
       final folder = await showDialog<String>(
         context: context,
@@ -160,107 +115,34 @@ Future<void> addToDrive(
       if (folder == null || folder.isEmpty) return;
       await job.folder(folder);
       message(t('Đã tạo thư mục', 'Folder created'));
-      return;
-    }
-    final uris = await native.invokeListMethod<String>(
-      'pickUpload',
-      action == 1,
-    );
-    if (uris == null || uris.isEmpty || !context.mounted || api != s.link) {
-      return;
-    }
-    await native.invokeMethod('uploadBusy', true);
-    final status = ValueNotifier<(String, double)>(('', 0));
-    if (!context.mounted) {
-      await native.invokeMethod('uploadBusy', false);
-      status.dispose();
-      return;
-    }
-    final nav = Navigator.of(context, rootNavigator: true);
-    final route = DialogRoute<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: Text(t('Gửi vào $name', 'Sending to $name')),
-          content: ValueListenableBuilder(
-            valueListenable: status,
-            builder: (_, value, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(value.$1, maxLines: 3, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 16),
-                LinearProgressIndicator(value: value.$2),
-                Text('${(value.$2 * 100).floor()}%'),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => job.cancel.cancel(),
-              child: Text(t('Hủy gửi', 'Cancel upload')),
-            ),
-          ],
-        ),
-      ),
-    );
-    unawaited(nav.push(route));
-    try {
-      for (final uri in uris) {
-        if (job.cancel.isCancelled) break;
-        final info = (await native.invokeMapMethod<String, dynamic>(
-          'sourceOpen',
-          uri,
-        ))!;
-        try {
-          final String file = info['name'];
-          final int size = info['size'];
-          final label = '${sent + 1}/${uris.length}  ·  $file';
-          status.value = (label, 0);
-          await job.send(file, size, readSource(), (offset) {
-            final fraction = size == 0 ? 1.0 : offset / size;
-            status.value = (label, fraction);
-            unawaited(
-              native
-                  .invokeMethod<void>('progress', (fraction * 100).floor())
-                  .catchError((Object e) {
-                    debugPrint('Notification unavailable');
-                  }),
-            );
-          });
-          sent++;
-        } finally {
-          await native.invokeMethod('sourceClose');
-        }
-      }
-      message(t('Đã gửi $sent tập tin', 'Sent $sent files'));
+    } catch (e) {
+      message(uploadError(e, s));
     } finally {
-      if (route.isActive) nav.removeRoute(route);
-      await native.invokeMethod('uploadBusy', false);
-      status.dispose();
+      s.upload = null;
+      await s.refresh();
     }
-  } catch (e, stack) {
-    debugPrint(
-      'Transfer failed: ${e.runtimeType} ${stack.toString().split("\n").take(3).join(" ")}',
-    );
-    final reason = job.cancel.isCancelled
-        ? t('Đã hủy', 'Cancelled')
-        : uploadError(e, s);
-    message("${t('Đã gửi $sent', 'Sent $sent')} · $reason");
-  } finally {
-    s.upload = null;
-    await s.refresh();
+    return;
   }
-}
 
-Stream<Uint8List> readSource() async* {
-  while (true) {
-    final chunk = (await native.invokeMethod<Uint8List>('sourceRead'))!;
-    if (chunk.isEmpty) return;
-    yield chunk;
+  List<String>? uris;
+  s.picking = true;
+  try {
+    uris = await native.invokeListMethod<String>('pickUpload', action == 1);
+  } finally {
+    s.picking = false;
   }
+  if (uris == null || uris.isEmpty || api != s.link) {
+    return;
+  }
+  unawaited(
+    s.startUpload(
+      api: api,
+      drive: drive,
+      driveName: name,
+      path: path,
+      uris: uris,
+    ),
+  );
 }
 
 class _CheckAccess extends StatefulWidget {

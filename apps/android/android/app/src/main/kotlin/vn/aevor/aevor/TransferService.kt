@@ -42,6 +42,7 @@ object TransferRuntime {
         }
         if(upload) uploading = value else downloading = value
         active = next
+        TransferService.sync(uploading, downloading)
         if (!active && !attached) handler.postDelayed(release, 3000)
     }
 
@@ -55,7 +56,7 @@ object TransferRuntime {
                     "uploadBusy" -> { busy(app,call.arguments==true,true); result.success(null) }
                     "space" -> result.success(app.filesDir.usableSpace)
                     "busy" -> { busy(app,call.arguments==true); result.success(null) }
-                    "progress" -> { TransferService.update(call.arguments as Int); result.success(null) }
+                    "progress" -> { TransferService.update(app,call.arguments as Map<*,*>); result.success(null) }
                     else -> result.notImplemented()
                 }
             } catch(e:Exception){result.error("BACKGROUND_UNAVAILABLE",e.javaClass.simpleName,null)}
@@ -64,6 +65,7 @@ object TransferRuntime {
     }
 
     fun timeout(){
+        TransferService.sync(false,false)
         uploading=false
         downloading=false
         owner?.let { MethodChannel(it.dartExecutor.binaryMessenger,"aevor").invokeMethod("timeout",null) }
@@ -75,15 +77,53 @@ object TransferRuntime {
 class TransferService : Service() {
     companion object {
         private var current: TransferService?=null
-        fun update(percent:Int) { current?.render(percent) }
+        private val tasks = mutableMapOf<Boolean,Map<*,*>>()
+        fun sync(upload:Boolean, download:Boolean) {
+            for ((key,active) in listOf(true to upload,false to download)) {
+                if(active) tasks.putIfAbsent(key,emptyMap<String,String>()) else tasks.remove(key)
+            }
+            current?.render()
+        }
+
+        fun update(ctx:Context, data:Map<*,*>) {
+            val upload = data["upload"] == true
+            if(data["finished"] == true) {
+                ctx.getSystemService(NotificationManager::class.java)
+                    .notify(if(upload) 44 else 43, message(ctx,upload,data,true))
+            } else if(tasks.containsKey(upload)) {
+                tasks[upload] = data
+                current?.render()
+            }
+        }
+
+        private fun message(ctx:Context, upload:Boolean, data:Map<*,*>, finished:Boolean=false):Notification {
+            val open=PendingIntent.getActivity(ctx,1,Intent(ctx,MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
+            val pct=(data["percent"] as? Int ?: -1).coerceIn(-1,100)
+            val title=data["title"] as? String ?: if(upload) "Android → USB" else "USB → Android"
+            val text=data["text"] as? String ?: "Aevor"
+            val builder=Notification.Builder(ctx,"data")
+                .setSmallIcon(if(upload) android.R.drawable.stat_sys_upload else android.R.drawable.stat_sys_download)
+                .setContentTitle(title).setContentText(text).setContentIntent(open)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setOnlyAlertOnce(true).setOngoing(!finished).setAutoCancel(finished)
+                .setVisibility(Notification.VISIBILITY_PRIVATE).setShowWhen(finished)
+            if(!finished) {
+                builder.setProgress(100,pct.coerceAtLeast(0),pct<0)
+                if(Build.VERSION.SDK_INT>=31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            }
+            return builder.build()
+        }
     }
-    private lateinit var builder: Notification.Builder
     private lateinit var wake: PowerManager.WakeLock
 
-    private fun render(percent:Int){
-        val message=builder.setProgress(100,percent.coerceIn(0,100),percent<0)
-            .setContentText(if(percent<0) "USB   ↔   Android" else "USB   ↔   Android    ·    $percent%").build()
-        startForeground(41,message)
+    private fun render(){
+        val manager=getSystemService(NotificationManager::class.java)
+        // Keep a stable foreground ID as either direction finishes first.
+        val primary = !tasks.containsKey(false)
+        startForeground(41,message(this,primary,tasks[primary] ?: emptyMap<String,String>()))
+        if(tasks.size==2) manager.notify(42,message(this,true,tasks.getValue(true)))
+        else manager.cancel(42)
     }
 
     override fun onBind(intent: Intent?) = null
@@ -91,11 +131,7 @@ class TransferService : Service() {
         super.onCreate()
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel("data","Aevor",NotificationManager.IMPORTANCE_LOW))
-        val open=PendingIntent.getActivity(this,1,Intent(this,MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE)
-        builder=Notification.Builder(this,"data").setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Aevor").setOnlyAlertOnce(true).setOngoing(true).setContentIntent(open)
-        render(-1)
+        render()
         wake=getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Aevor:download")
         wake.acquire(6*60*60*1000L)
         current=this
@@ -103,6 +139,7 @@ class TransferService : Service() {
     override fun onStartCommand(intent: Intent?,flags:Int,startId:Int)=START_NOT_STICKY
     override fun onTimeout(startId:Int,fgsType:Int){ TransferRuntime.timeout();stopSelf() }
     override fun onDestroy(){
+        getSystemService(NotificationManager::class.java).cancel(42)
         current=null
         if(::wake.isInitialized && wake.isHeld)wake.release()
         super.onDestroy()

@@ -158,23 +158,31 @@ class _AevorState extends ConsumerState<Aevor> {
                               child: LinearProgressIndicator(),
                             ),
                     )
-                  : IndexedStack(
-                      index: tab,
+                  : Column(
                       children: [
-                        overview(ctx, s, false),
-                        if (id == null)
-                          overview(ctx, s, true)
-                        else
-                          Explorer(
-                            key: ValueKey(id),
-                            s: s,
-                            id: id,
-                            revision: s.revision,
-                            back: () => setState(() => drive = null),
-                            active: tab == 1,
+                        Expanded(
+                          child: IndexedStack(
+                            index: tab,
+                            children: [
+                              overview(ctx, s, false),
+                              if (id == null)
+                                overview(ctx, s, true)
+                              else
+                                Explorer(
+                                  key: ValueKey(id),
+                                  s: s,
+                                  id: id,
+                                  revision: s.revision,
+                                  back: () => setState(() => drive = null),
+                                  active: tab == 1,
+                                ),
+                              Library(s: s),
+                              settings(ctx, s),
+                            ],
                           ),
-                        Library(s: s),
-                        settings(ctx, s),
+                        ),
+                        if (s.uploading || s.uploadNotice != null)
+                          _uploadBanner(ctx, s),
                       ],
                     ),
             ),
@@ -191,6 +199,92 @@ class _AevorState extends ConsumerState<Aevor> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _uploadBanner(BuildContext ctx, Session s) {
+    final colors = Theme.of(ctx).colorScheme;
+    final t = s.tr;
+    if (s.uploading) {
+      final index = (s.uploadDone + 1).clamp(1, s.uploadTotal);
+      final percent = (s.uploadProgress * 100).floor();
+      final file = s.uploadFile ?? '';
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.upload_rounded, size: 18, color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.uploadRetrying
+                        ? "${t('Đang kết nối lại', 'Reconnecting')} · $percent%"
+                        : '$percent% · ${t('Đang gửi', 'Sending')} $index/${s.uploadTotal} · $file',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                TextButton(
+                  onPressed: s.cancelUpload,
+                  child: Text(t('Hủy', 'Cancel')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(value: s.uploadProgress),
+          ],
+        ),
+      );
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: s.uploadNoticeError
+            ? colors.errorContainer
+            : colors.primaryContainer,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            s.uploadNoticeError
+                ? Icons.error_outline
+                : Icons.check_circle_outline,
+            size: 18,
+            color: s.uploadNoticeError
+                ? colors.onErrorContainer
+                : colors.onPrimaryContainer,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              s.uploadNotice ?? '',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: s.uploadNoticeError
+                    ? colors.onErrorContainer
+                    : colors.onPrimaryContainer,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: s.dismissUploadNotice,
+            icon: const Icon(Icons.close, size: 18),
+          ),
+        ],
       ),
     );
   }
@@ -587,7 +681,7 @@ class _AevorState extends ConsumerState<Aevor> {
           ),
         const Divider(),
         const ListTile(
-          title: Text('Aevor   0.4.1'),
+          title: Text('Aevor   0.4.3'),
           subtitle: Text('Seamless by nature.'),
         ),
       ],

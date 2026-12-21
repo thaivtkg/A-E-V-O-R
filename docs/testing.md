@@ -1,3 +1,10 @@
+# Android 0.4.2 · Gửi tệp lớn
+
+- Đã tái hiện lỗi trong kiểm thử khi mất phản hồi PUT và lỗi GET kế tiếp. Trước sửa, ngoại lệ của GET kết thúc phiên. Sau sửa, thử lại truy vấn vị trí và tránh gửi trùng phần đã nhận.
+- Chạy `scripts/integration.py --upload-large` trên Windows qua TLS loopback. Dart tạo 1.152 khối 1 MiB có số thứ tự và 256 byte cuối. Mô phỏng mất phản hồi sau khi ghi ở vị trí 1 GiB, mất GET kế tiếp và trả 503 trước khi gửi khối tại 1.080 MiB. Python kiểm tra SHA-256 độc lập trên tệp hoàn tất. Kết quả khớp. Đây là lỗi mô phỏng phía client, không đo độ ổn định của Wi-Fi thật.
+- Android 10 x86_64 gửi 1.074.790.400 byte từ trình chọn tài liệu vào thư mục thử NTFS khi ở màn hình chính. SHA-256 tại đích khớp dữ liệu thử. Dùng máy ảo, chưa thử điện thoại ARM và USB vật lý trong đợt này.
+- 15 kiểm thử Flutter và 33 kiểm thử Python đạt. Dart analyzer không báo lỗi. Còn cảnh báo Starlette về TestClient.
+
 # Aevor 0.4.0
 
 - 32 bài pytest qua trên Windows x64. Bao gồm quyền theo thiết bị, thu hồi, cấm thoát thư mục, FAT32, giới hạn dung lượng, hủy, mất ổ, trùng tên khi hoàn tất, checksum sai và tệp rỗng. Còn cảnh báo Starlette về httpx của TestClient. EXE qua --smoke, Inno Setup biên dịch thành công.
@@ -87,3 +94,11 @@ Android 10 x86_64 cài cập nhật APK release, mở lạnh hai lần và quét
 Chưa thử phần cứng ARM, USB thật, mDNS trên LAN hoặc cài đặt Windows sạch ở bản này.
 
 Sau khi chuyển SDK ra ngoài dự án, build lại Windows và ba APK thành công. AVD Android 10 x86_64 gặp một lần SIGSEGV ở luồng 1.raster khi chạy với GPU host. Khởi động lại máy ảo bằng `-gpu software`, cùng APK qua 5/5 lần mở lạnh. Chưa xác định nguyên nhân gốc của lỗi ở chế độ host.
+
+## Android 0.4.3+9 — thông báo truyền nền
+
+APK release x86_64 cài đè 0.4.2 trên AVD Android 10. Ghép QR qua TLS với thư mục thử trên Windows, giới hạn tốc độ và trả HTTP 503 tạm thời cho yêu cầu truyền. Kiểm tra bằng dumpsys notification, power và window policy.
+
+- Sau Home, gửi 41% và tải 1%. Khi màn hình tắt, gửi chờ kết nối ở 54% trong khi tải đạt 17%. Sau phục hồi đạt 58% và 29%. SHA-256 khớp hai đầu cho qa043.bin gửi 48 MiB và Range.bin tải 32 MiB.
+- Bật khóa màn hình trên AVD, Home rồi khóa. Hai thông báo kết nối lại riêng ở 18% gửi và 0% tải. Bản thử.txt hoàn tất khi vẫn khóa, gửi tiếp đến 81% trước khi mở khóa. Cuối cùng cả hai báo hoàn tất. Đã khôi phục cấu hình khóa.
+- 17 kiểm thử Flutter đạt, phân tích tĩnh sạch, xác minh chữ ký cả ba APK. Chưa thử trên điện thoại vật lý, USB thật, Android 13+ hoặc ngắt Wi-Fi thực tế trong đợt này.

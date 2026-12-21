@@ -8,6 +8,108 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  test(
+    'A stale picker connection is retried before starting an upload',
+    () async {
+      final api = Link('127.0.0.1', 47431, '0' * 64);
+      addTearDown(api.close);
+      final calls = <String>[];
+      final retrying = <bool>[];
+      api.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (o, h) {
+            calls.add(o.method);
+            if (calls.length == 1) {
+              h.reject(
+                DioException(
+                  requestOptions: o,
+                  type: DioExceptionType.connectionError,
+                ),
+              );
+            } else {
+              h.resolve(
+                Response(
+                  requestOptions: o,
+                  data: [
+                    {'id': 'test', 'writable': calls.length == 2},
+                  ],
+                ),
+              );
+            }
+          },
+        ),
+      );
+      final job = Upload(api, 'test', '', onRetry: retrying.add);
+      await job.checkDestination();
+      expect(retrying, [true, false]);
+      await expectLater(job.checkDestination(), throwsStateError);
+      expect(calls, ['GET', 'GET', 'GET']);
+    },
+  );
+  test('Write permission revoked stops the upload without a retry', () async {
+    final api = Link('127.0.0.1', 47431, '0' * 64);
+    addTearDown(api.close);
+    final calls = <String>[];
+    api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (o, h) {
+          calls.add(o.method);
+          if (o.method == 'PUT') {
+            h.reject(
+              DioException(
+                requestOptions: o,
+                type: DioExceptionType.badResponse,
+                response: Response(requestOptions: o, statusCode: 403),
+              ),
+            );
+            return;
+          }
+          h.resolve(Response(requestOptions: o, data: {'id': 'test'}));
+        },
+      ),
+    );
+    await expectLater(
+      Upload(api, 'test', '').send('a', 1, Stream.value(Uint8List(1)), (_) {}),
+      throwsA(isA<DioException>()),
+    );
+    expect(calls, ['POST', 'PUT', 'DELETE']);
+  });
+  test(
+    'Lost acknowledgement and failed probe do not discard received bytes',
+    () async {
+      final api = Link('127.0.0.1', 47431, '0' * 64);
+      addTearDown(api.close);
+      final methods = <String>[];
+      var probes = 0;
+      api.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (o, h) {
+            methods.add(o.method);
+            if (o.method == 'PUT' || o.method == 'GET' && probes++ == 0) {
+              h.reject(
+                DioException(
+                  requestOptions: o,
+                  type: DioExceptionType.connectionError,
+                ),
+              );
+              return;
+            }
+            h.resolve(
+              Response(
+                requestOptions: o,
+                data: o.path.endsWith('/complete')
+                    ? {'size': 1, 'sha256': o.data['sha256']}
+                    : {'id': 'test', 'offset': 1},
+              ),
+            );
+          },
+        ),
+      );
+      final job = Upload(api, 'test', '');
+      await job.send('a', 1, Stream.value(Uint8List(1)), (_) {});
+      expect(methods, ['POST', 'PUT', 'GET', 'GET', 'POST']);
+    },
+  );
   testWidgets('The current device needs a write grant for Add to USB', (
     tester,
   ) async {

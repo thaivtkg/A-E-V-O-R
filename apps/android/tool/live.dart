@@ -39,6 +39,86 @@ Future<void> main(List<String> argsOnDisk) async {
       (_) {},
     );
     stdout.writeln('PASS folder / multi-chunk upload / SHA256');
+    if (profile['uploadLarge'] == true) {
+      final count = profile['blocks'] as int;
+      // Lose the acknowledgement after the server committed a chunk, then
+      // drop the first status probe. Next, reject one PUT before the write.
+      var lostAck = false, lostProbe = false, rejected = false;
+      api.dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (o, h) {
+            if (lostAck &&
+                !lostProbe &&
+                o.method == 'GET' &&
+                o.path.startsWith('uploads/')) {
+              lostProbe = true;
+              h.reject(
+                DioException(
+                  requestOptions: o,
+                  type: DioExceptionType.connectionError,
+                ),
+              );
+            } else if (!rejected &&
+                o.method == 'PUT' &&
+                o.queryParameters['offset'] == 1080 << 20) {
+              rejected = true;
+              h.reject(
+                DioException(
+                  requestOptions: o,
+                  type: DioExceptionType.badResponse,
+                  response: Response(requestOptions: o, statusCode: 503),
+                ),
+              );
+            } else {
+              h.next(o);
+            }
+          },
+          onResponse: (r, h) {
+            final o = r.requestOptions;
+            if (!lostAck &&
+                o.method == 'PUT' &&
+                o.queryParameters['offset'] == 1024 << 20) {
+              lostAck = true;
+              h.reject(
+                DioException(
+                  requestOptions: o,
+                  type: DioExceptionType.receiveTimeout,
+                ),
+              );
+            } else {
+              h.next(r);
+            }
+          },
+        ),
+      );
+      Stream<Uint8List> chunks() async* {
+        for (var i = 0; i < count; i++) {
+          final data = Uint8List.fromList(block);
+          ByteData.sublistView(data).setUint32(0, i);
+          yield data;
+        }
+        yield tail;
+      }
+
+      final upload = Upload(api, 'test', 'Gửi');
+      await upload.checkDestination();
+      await upload.send(
+        'large-upload.bin',
+        count * block.length + tail.length,
+        chunks(),
+        (offset) {
+          if (offset % (128 << 20) == 0) {
+            stdout.writeln(
+              'Sent ${offset >> 20} MiB, RSS ${ProcessInfo.currentRss >> 20} MiB',
+            );
+          }
+        },
+      );
+      if (!lostAck || !lostProbe || !rejected) {
+        throw StateError('Fault injection did not run');
+      }
+      stdout.writeln('PASS lost PUT acknowledgement + failed GET + 503');
+    }
     final page = await api.files('test', profile['folder']);
     final entry = (page['items'] as List).singleWhere(
       (e) => e['name'] == 'Tiếng Việt.txt',

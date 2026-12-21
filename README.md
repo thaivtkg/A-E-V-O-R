@@ -1,4 +1,4 @@
-# Aevor · Windows 0.4.0 và Android 0.4.1
+# Aevor · Windows 0.4.0 và Android 0.4.3
 Seamless by nature.
 
 Aevor cho phép Android duyệt và truyền tập tin hai chiều qua mạng LAN với USB được chia sẻ trên Windows. Quyền mặc định là chỉ đọc. Đây là bản thử nghiệm. Xem [kết quả và giới hạn](docs/testing.md) trước khi sử dụng với dữ liệu quan trọng.
@@ -22,10 +22,14 @@ Khi buộc dừng trong Cài đặt Android, hệ điều hành sẽ dừng cả
 ## Gửi từ Android sang USB
 
 1. Trong **Thiết bị USB** trên Windows 0.4.0, bật đọc cho phân vùng đích. Sau khi ghép nối, đánh dấu **Cho phép thêm tệp và thư mục** bên cạnh đúng điện thoại trên phân vùng đó. Bỏ dấu để dừng cấp quyền. Thu hồi quyền đọc sẽ xóa quyền thêm của mọi điện thoại trên phân vùng.
-2. Trên Android 0.4.1 mở ổ, vào thư mục đích, nhấn **＋** ở góc dưới bên phải. Nếu ổ có nhãn **Chỉ đọc**, bảng hướng dẫn sẽ tự cập nhật khi nhận quyền hoặc khi nhấn **Kiểm tra lại quyền**. Sau khi được cấp quyền, có thể tạo thư mục hoặc chọn nhiều tệp, ảnh và video trong trình chọn Android. Chỉ chọn tài liệu cục bộ có kích thước xác định để hoạt động ngoại tuyến.
+2. Trên Android 0.4.3 mở ổ, vào thư mục đích, nhấn **＋** ở góc dưới bên phải. Nếu ổ có nhãn **Chỉ đọc**, bảng hướng dẫn sẽ tự cập nhật khi nhận quyền hoặc khi nhấn **Kiểm tra lại quyền**. Sau khi được cấp quyền, có thể tạo thư mục hoặc chọn nhiều tệp, ảnh và video trong trình chọn Android. Chỉ chọn tài liệu cục bộ có kích thước xác định để hoạt động ngoại tuyến.
 3. Ứng dụng gửi tuần tự. Nếu trùng tên hoặc lỗi, lượt gửi dừng, các tệp đã hoàn tất vẫn còn trên USB. Kiểm tra đích và chọn lại các tệp chưa gửi. Không thể ghi đè, sửa hay xóa tệp gốc. Mọi thiết bị có quyền đọc phân vùng đều xem được tệp mới.
 
 Chỉ rút USB an toàn sau khi hoàn tất. Phiên gửi hỗ trợ thử lại khi mất phản hồi ngắn. Nếu rút USB, buộc dừng ứng dụng hoặc khởi động lại máy chủ, hãy gửi lại từ đầu. Tệp tạm .aevor-<id>.part có thể còn trên USB nếu bị ngắt đột ngột. Không xóa tệp tạm khi Aevor đang truyền. Chỉ cấp quyền thêm cho thiết bị tin cậy vì tệp gửi lên có thể chiếm dung lượng và chứa mã thực thi.
+
+Khi gửi và tải cùng lúc, Aevor hiển thị hai thông báo tiến độ riêng. Trên Android 13 trở lên, hãy cho phép thông báo để theo dõi khi rời ứng dụng.
+
+Nếu thấy **Đang kết nối lại** trong khi gửi, giữ nguyên USB và để Aevor tiếp tục. Android sẽ đối chiếu vị trí với máy tính trước khi gửi tiếp. Mỗi lần gián đoạn có khoảng 110 giây để thử lại từ khi phát hiện lỗi, tùy thời gian chờ phản hồi. Nếu đã nhận thông báo hết phiên, chọn lại tệp để bắt đầu phiên mới. Không rút USB hoặc buộc dừng ứng dụng khi đang gửi.
 
 ## Khi không kết nối được
 - Thoát hoàn toàn bản cũ trong khay rồi khởi chạy đúng EXE 0.4.0. Nếu thấy thông báo ứng dụng đã chạy, kiểm tra biểu tượng khay. Trong Cài đặt, chọn Cho phép Aevor qua Firewall khi dùng mạng riêng tin cậy. Quy tắc chỉ áp dụng cho đường dẫn EXE hiện tại, mạng Private và cùng subnet. Xác nhận UAC nếu bạn muốn thêm quy tắc. Để gỡ quy tắc do nút này tạo, vào Windows Defender Firewall Advanced Security và xóa các quy tắc Aevor-LAN-TCP/UDP có hậu tố của đúng chương trình.

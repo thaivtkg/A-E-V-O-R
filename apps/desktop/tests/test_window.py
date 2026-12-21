@@ -32,6 +32,12 @@ def test_write_grant_per_device(monkeypatch):
     s.db.set("usb", "1")
     w = Window(s, Event(), str(Path(__file__).parents[1] / "aevor.ico"))
     try:
+        w.render(0)
+        app.processEvents()
+        overview_box = next(
+            b for b in w.scroll.widget().findChildren(QCheckBox) if uid[:8] in b.text()
+        )
+        assert not overview_box.isChecked()
         w.render(1)
         app.processEvents()
         box = next(
@@ -97,6 +103,43 @@ def test_tray_menu_updates_sharing_and_translates_notifications(monkeypatch):
         assert messages[-1][0] == "Phone connected"
         assert event_notice("transfer.failed")[2] is True
         assert event_notice("usb.updated") is None
+    finally:
+        w.timer.stop()
+        w.tray.hide()
+        w.deleteLater()
+        app.processEvents()
+        s.db.db.close()
+
+
+def test_activity_log_levels_filter_and_clear(monkeypatch):
+    from PySide6.QtWidgets import QPushButton
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    s = State(Store(":memory:"), "123")
+    w = Window(s, Event(), str(Path(__file__).parents[1] / "aevor.ico"))
+    try:
+        s.event("server.connected")
+        s.event("server.disconnected")
+        s.event("transfer.failed", file="clip.mp4", direction="upload")
+        w.render(4)
+        app.processEvents()
+        labels = [lbl.text() for lbl in w.scroll.widget().findChildren(QLabel)]
+        assert "ERROR" in labels
+        assert "WARNING" in labels
+        assert "INFO" in labels
+        assert any("clip.mp4" in text for text in labels)
+        w.set_log_filter("error")
+        app.processEvents()
+        err_labels = [lbl.text() for lbl in w.scroll.widget().findChildren(QLabel)]
+        assert "ERROR" in err_labels
+        assert "WARNING" not in err_labels
+        clear_btn = next(
+            b for b in w.scroll.widget().findChildren(QPushButton) if "Xóa" in b.text()
+        )
+        clear_btn.click()
+        app.processEvents()
+        assert len(s.history) == 0
     finally:
         w.timer.stop()
         w.tray.hide()

@@ -50,7 +50,10 @@ def download(state, t, drive, path, request):
             with state.lock:
                 if state.active.pop(key, None) is not None:
                     state.event(
-                        "transfer.completed" if done else "transfer.failed", drive=drive
+                        "transfer.completed" if done else "transfer.failed",
+                        drive=drive,
+                        file=path.rsplit("/", 1)[-1],
+                        direction="download",
                     )
 
     try:
@@ -92,7 +95,12 @@ def download(state, t, drive, path, request):
             done = True
 
         state.active[key] = (path, 0, end - start + 1)
-        state.event("transfer.started", drive=drive)
+        state.event(
+            "transfer.started",
+            drive=drive,
+            file=path.rsplit("/", 1)[-1],
+            direction="download",
+        )
         response = Transfer(
             body(),
             206 if r else 200,

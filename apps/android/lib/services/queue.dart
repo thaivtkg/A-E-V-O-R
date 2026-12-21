@@ -28,6 +28,40 @@ bool validRange(int start, int total, int? status, String? range, int? length) {
           : status == 206 && range == 'bytes $start-${total - 1}/$total');
 }
 
+Map<String, dynamic> transferNotice({
+  required bool upload,
+  required bool english,
+  required String name,
+  required int count,
+  required int offset,
+  required int total,
+  bool retry = false,
+  bool finished = false,
+}) {
+  String tr(String vi, String en) => english ? en : vi;
+  final direction = upload
+      ? tr('Gửi lên USB', 'Upload')
+      : tr('Tải xuống', 'Download');
+  final percent = total > 0 ? (offset * 100 ~/ total).clamp(0, 100) : -1;
+  String amount(int n) =>
+      n < 1048576 ? '$n B' : '${(n / 1048576).toStringAsFixed(1)} MiB';
+  final state = retry
+      ? tr(' · Đang kết nối lại', ' · Reconnecting')
+      : finished
+      ? tr(' · Hoàn tất', ' · Complete')
+      : '';
+  final label = count > 1 ? tr('$count tệp', '$count files') : name;
+  final stats = total > 0 ? '${amount(offset)} / ${amount(total)} · ' : '';
+  return {
+    'upload': upload,
+    'finished': finished,
+    'percent': percent,
+    'title':
+        '$direction$state${!finished && percent >= 0 ? " · $percent%" : ""}',
+    'text': '$stats$label',
+  };
+}
+
 class Queue extends ChangeNotifier {
   late Database db;
   late String base;
@@ -39,6 +73,7 @@ class Queue extends ChangeNotifier {
   Set<String> available = {};
   String? warning;
   bool busy = false;
+  bool english = false;
   int lastUpdate = 0;
   void timeout() {
     for (final id in running.keys.toList()) {
@@ -53,25 +88,35 @@ class Queue extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateProgress() {
+  bool retrying(Json j) =>
+      j['state'] == 'waiting' &&
+      j['retryAt'] != null &&
+      j['retryAt'] > 0 &&
+      ready(j);
+  void updateProgress({bool force = false, Json? done}) {
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (!busy || now - lastUpdate < 1200) return;
+    if (done == null && (!busy || !force && now - lastUpdate < 1200)) return;
     lastUpdate = now;
-    int received = 0, total = 0;
-    for (final j in jobs) {
-      if (!running.containsKey(j['id'])) continue;
-      received += (j['bytes'] ?? 0) as int;
-      total += j['size'] as int;
-    }
+    final items = done == null
+        ? jobs
+              .where((j) => running.containsKey(j['id']) || retrying(j))
+              .toList()
+        : [done];
+    if (items.isEmpty) return;
+    final notice = transferNotice(
+      upload: false,
+      english: english,
+      name: items.first['name'],
+      count: items.length,
+      offset: items.fold<int>(0, (n, j) => n + ((j['bytes'] ?? 0) as int)),
+      total: items.fold<int>(0, (n, j) => n + (j['size'] as int)),
+      retry: items.any((j) => retrying(j) || j['probing'] == true),
+      finished: done != null,
+    );
     unawaited(
-      native
-          .invokeMethod<void>(
-            'progress',
-            total == 0 ? -1 : received * 100 ~/ total,
-          )
-          .catchError((Object e) {
-            warning = 'BACKGROUND_UNAVAILABLE';
-          }),
+      native.invokeMethod<void>('progress', notice).catchError((Object e) {
+        warning = 'BACKGROUND_UNAVAILABLE';
+      }),
     );
   }
 
@@ -167,17 +212,20 @@ class Queue extends ChangeNotifier {
       }
       final cancel = CancelToken();
       running[id] = cancel;
+      j['probing'] = retrying(j);
       j['state'] = 'running';
       unawaited(run(j, link!, cancel));
     }
-    if (busy != running.isNotEmpty) {
+    final active = running.isNotEmpty || jobs.any(retrying);
+    if (busy != active) {
       if (running.isNotEmpty) warning = null;
-      busy = running.isNotEmpty;
+      busy = active;
       native.invokeMethod<void>('busy', busy).catchError((Object e) {
         warning = 'BACKGROUND_UNAVAILABLE';
         notifyListeners();
       });
     }
+    updateProgress(force: true);
   }
 
   Future<void> command(Json j, String state) async {
@@ -195,6 +243,7 @@ class Queue extends ChangeNotifier {
       if (await part(j).exists()) await part(j).delete();
       await db.delete('jobs', where: 'id=?', whereArgs: [id]);
       jobs.remove(j);
+      pump();
       notifyListeners();
       return;
     }
@@ -252,7 +301,9 @@ class Queue extends ChangeNotifier {
           total - offset + 1048576) {
         throw const FileSystemException('INSUFFICIENT_STORAGE');
       }
+      j['probing'] = false;
       j['etag'] = tag;
+      updateProgress(force: true);
       j['dest'] = '$base/$id/${j['name']}';
       await save(j);
       final out = await file.open(mode: FileMode.append);
@@ -281,6 +332,7 @@ class Queue extends ChangeNotifier {
         await dest.parent.create(recursive: true);
         await file.rename(dest.path);
         result = 'done';
+        updateProgress(done: j);
       }
     } on DioException catch (e) {
       final code = e.response?.statusCode;

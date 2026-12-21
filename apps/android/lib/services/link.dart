@@ -53,6 +53,8 @@ class Link {
     client = HttpClient(context: SecurityContext(withTrustedRoots: false))
       ..findProxy = ((_) => 'DIRECT')
       ..autoUncompress = false
+      // Retire idle sockets before the desktop's five-second keep-alive.
+      ..idleTimeout = const Duration(seconds: 3)
       ..connectionTimeout = const Duration(seconds: 4)
       ..badCertificateCallback = (cert, host, p) =>
           host == ip && p == port && pin(cert);

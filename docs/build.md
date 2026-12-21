@@ -19,6 +19,8 @@ dart analyze
 flutter test --no-pub
 Set-Location ../..
 .venv\Scripts\python scripts/integration.py
+# Gửi 1152 MiB + 256 byte qua HTTPS cục bộ, cần hơn 1,2 GiB trống trong TEMP
+.venv\Scripts\python scripts/integration.py --upload-large
 # Tùy chọn khi ổ TEMP còn trên 6 GiB
 .venv\Scripts\python scripts/integration.py --large
 .venv\Scripts\python scripts/android.py

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -13,18 +14,29 @@ final sessionProvider = ChangeNotifierProvider((ref) => Session());
 class Session extends ChangeNotifier with WidgetsBindingObserver {
   final downloads = Queue();
   Upload? upload;
+  String? uploadDriveName, uploadFile, uploadNotice;
+  bool uploadNoticeError = false;
+  bool uploadRetrying = false;
+  int uploadDone = 0, uploadTotal = 0;
+  double uploadProgress = 0;
   Json config = {}, peers = {};
   Link? link;
   List<Json> drives = [];
   String state = 'search', manual = '';
-  bool initialized = false, connecting = false, foreground = true;
+  bool initialized = false,
+      connecting = false,
+      foreground = true,
+      picking = false;
   int revision = 0, attempt = 0;
   Timer? retry, health, eventsRetry;
   int statusFailures = 0;
+  bool get uploading => upload != null;
+  bool get keepAlive => picking || uploading || downloads.busy;
   Json? get profile => config['pc'];
   bool get english => config['en'] == true;
   String tr(String vi, String en) => english ? en : vi;
   Future<void> save() async {
+    downloads.english = english;
     await native.invokeMethod('write', jsonEncode(config));
     notifyListeners();
   }
@@ -38,6 +50,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
         lifecycle == AppLifecycleState.inactive;
     try {
       config = jsonDecode(await native.invokeMethod('read'));
+      downloads.english = english;
       await downloads.init();
       initialized = true;
       native.setMethodCallHandler((call) async {
@@ -74,11 +87,13 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!initialized) return;
     if (state == AppLifecycleState.resumed) {
-      if (foreground) return;
+      final wasBackground = !foreground;
       foreground = true;
       if (link != null) {
-        unawaited(refresh());
-        unawaited(listenForEvents(link!));
+        if (wasBackground || link!.ws == null) {
+          unawaited(refresh());
+          if (link!.ws == null) unawaited(listenForEvents(link!));
+        }
       } else if (!connecting) {
         unawaited(search());
       }
@@ -87,12 +102,161 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      if (state != AppLifecycleState.detached && keepAlive) {
+        return;
+      }
       if (!foreground) return;
       foreground = false;
       retry?.cancel();
       eventsRetry?.cancel();
       statusRetry?.cancel();
-      link?.disconnectEvents();
+      if (!uploading && !downloads.busy) {
+        link?.disconnectEvents();
+      }
+    }
+  }
+
+  void cancelUpload() {
+    upload?.cancel.cancel();
+  }
+
+  void dismissUploadNotice() {
+    if (uploadNotice == null) return;
+    uploadNotice = null;
+    uploadNoticeError = false;
+    notifyListeners();
+  }
+
+  Future<void> startUpload({
+    required Link api,
+    required String drive,
+    required String driveName,
+    required String path,
+    required List<String> uris,
+  }) async {
+    if (upload != null || uris.isEmpty || link != api) return;
+    int currentSize = 0, currentOffset = 0;
+    void report({bool finished = false}) {
+      final data = transferNotice(
+        upload: true,
+        english: english,
+        name: uploadFile ?? '',
+        count: finished ? uris.length : 1,
+        offset: currentOffset,
+        total: finished && uris.length > 1 ? 0 : currentSize,
+        retry: uploadRetrying,
+        finished: finished,
+      );
+      unawaited(
+        native.invokeMethod<void>('progress', data).catchError((Object e) {
+          downloads.warning = 'BACKGROUND_UNAVAILABLE';
+        }),
+      );
+    }
+
+    uploadRetrying = false;
+    final job = Upload(
+      api,
+      drive,
+      path,
+      onRetry: (retrying) {
+        uploadRetrying = retrying;
+        report();
+        notifyListeners();
+      },
+    );
+    upload = job;
+    uploadDriveName = driveName;
+    uploadTotal = uris.length;
+    uploadDone = 0;
+    uploadFile = '';
+    uploadProgress = 0;
+    uploadNotice = null;
+    uploadNoticeError = false;
+    notifyListeners();
+    var sent = 0;
+    var lastNotify = 0;
+    try {
+      await native.invokeMethod('uploadBusy', true);
+      try {
+        for (final uri in uris) {
+          if (job.cancel.isCancelled) break;
+          final info = (await native.invokeMapMethod<String, dynamic>(
+            'sourceOpen',
+            uri,
+          ))!;
+          try {
+            final String file = info['name'];
+            final int size = info['size'];
+            uploadFile = file;
+            currentSize = size;
+            currentOffset = 0;
+            report();
+            uploadProgress = 0;
+            notifyListeners();
+            await job.checkDestination();
+            await job.send(file, size, _readUploadSource(), (offset) {
+              final fraction = size == 0 ? 1.0 : offset / size;
+              final now = DateTime.now().millisecondsSinceEpoch;
+              if (fraction >= 1.0 || now - lastNotify >= 350) {
+                lastNotify = now;
+                uploadProgress = fraction;
+                notifyListeners();
+                currentOffset = offset;
+                report();
+              }
+            });
+            sent++;
+            uploadDone = sent;
+            if (sent == uris.length) {
+              currentOffset = size;
+              report(finished: true);
+            }
+            uploadProgress = 1.0;
+            notifyListeners();
+          } finally {
+            await native.invokeMethod('sourceClose');
+          }
+        }
+        if (job.cancel.isCancelled) {
+          uploadNotice =
+              "${tr('Đã gửi $sent', 'Sent $sent')} · ${tr('Đã hủy', 'Cancelled')}";
+          uploadNoticeError = true;
+        } else {
+          uploadNotice = tr(
+            'Đã gửi $sent tập tin vào $driveName',
+            'Sent $sent files to $driveName',
+          );
+          uploadNoticeError = false;
+        }
+      } finally {
+        await native.invokeMethod('uploadBusy', false);
+      }
+    } catch (e) {
+      final reason = job.cancel.isCancelled
+          ? tr('Đã hủy', 'Cancelled')
+          : uploadErrorMessage(e, tr);
+      uploadNotice = "${tr('Đã gửi $sent', 'Sent $sent')} · $reason";
+      uploadNoticeError = true;
+    } finally {
+      upload = null;
+      uploadFile = null;
+      uploadDriveName = null;
+      uploadProgress = 0;
+      notifyListeners();
+      if (foreground) {
+        await refresh();
+      } else if (!keepAlive) {
+        link?.disconnectEvents();
+      }
+    }
+  }
+
+  Stream<Uint8List> _readUploadSource() async* {
+    while (true) {
+      final chunk = (await native.invokeMethod<Uint8List>('sourceRead'))!;
+      if (chunk.isEmpty) return;
+      yield chunk;
     }
   }
 
@@ -247,7 +411,7 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
         clear();
         state = 'denied';
         notifyListeners();
-      } else if (!foreground) {
+      } else if (!foreground || uploading) {
         return;
       } else if (++statusFailures >= 2) {
         lost();

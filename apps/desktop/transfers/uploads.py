@@ -128,7 +128,12 @@ class Uploads:
                 identity=os.fstat(stream.fileno()).st_ino,
             )
             self.state.active[key] = ("↑ " + spec.name, 0, spec.size)
-            self.state.event("transfer.started", drive=spec.drive)
+            self.state.event(
+                "transfer.started",
+                drive=spec.drive,
+                file=spec.name,
+                direction="upload",
+            )
             return dict(id=key, offset=0, chunk=CHUNK)
 
     def job(self, key, token):
@@ -180,7 +185,7 @@ class Uploads:
                     # Windows rename fails if the destination appeared during transfer.
                     os.rename(j["temp"], target)
                     success = True
-                self.state.event("files.changed", drive=spec.drive)
+                self.state.event("files.changed", drive=spec.drive, file=spec.name)
                 return dict(size=spec.size, sha256=digest)
             finally:
                 self.drop(key, success)
@@ -190,7 +195,10 @@ class Uploads:
         self.state.active.pop(key, None)
         spec = j["spec"]
         self.state.event(
-            "transfer.completed" if success else "transfer.failed", drive=spec.drive
+            "transfer.completed" if success else "transfer.failed",
+            drive=spec.drive,
+            file=spec.name,
+            direction="upload",
         )
         if success:
             return

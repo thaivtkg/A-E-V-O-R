@@ -1,3 +1,12 @@
+# Android 0.4.3
+- Tách thông báo tải xuống và gửi lên USB khi chạy đồng thời. Hiện phần trăm, dung lượng và tên tệp hoặc số tệp. Chạm để mở Aevor.
+- Giữ dịch vụ nền khi chờ thử lại yêu cầu tải xuống. Hiện trạng thái kết nối lại và thông báo hoàn tất riêng theo từng chiều.
+- Hỏi quyền thông báo cả khi thao tác đầu tiên là gửi lên USB trên Android 13 trở lên.
+
+# Android 0.4.2
+- Khi bị mất phản hồi trong lúc gửi, điện thoại hỏi lại số byte đã nhận. Nếu truy vấn cũng lỗi tạm thời, ứng dụng chờ và thử lại với khoảng cách tăng dần từ 1 đến 8 giây. Chỉ gửi lại phần chưa nhận.
+- Hiện trạng thái kết nối lại kèm tiến độ. Không thử lại khi thiết bị bị thu hồi quyền hoặc dữ liệu lệch vị trí.
+
 # Android 0.4.1
 - Hiện tên ổ trong đường dẫn và nút ＋ ở góc dưới bên phải khi duyệt thư mục. Khi ổ chỉ đọc, nút mở hướng dẫn cấp quyền thay vì ẩn đi.
 - Tự cập nhật bảng thao tác khi nhận quyền từ Aevor Desktop 0.4.0. Có thể bấm Kiểm tra lại quyền trong lúc chờ.

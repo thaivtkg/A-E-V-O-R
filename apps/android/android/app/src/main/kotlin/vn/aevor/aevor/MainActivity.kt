@@ -149,7 +149,6 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
                     "sourceOpen", "sourceRead", "sourceClose" -> UploadSource.handle(applicationContext,call,result)
-                    "uploadBusy" -> { TransferRuntime.busy(applicationContext,call.arguments==true,true); result.success(null) }
                     "read" -> result.success(load())
                     "write" -> { save(call.arguments as String); result.success(null) }
                     "scan" -> { discover();result.success(null) }
@@ -176,16 +175,16 @@ class MainActivity : FlutterFragmentActivity() {
                     "cache" -> result.success(cacheDir.path)
                     "space" -> result.success(filesDir.usableSpace)
                     "network" -> result.success(getSystemService(ConnectivityManager::class.java).activeNetwork!=null)
-                    "busy" -> {
+                    "busy","uploadBusy" -> {
                         val enable=call.arguments==true
-                        TransferRuntime.busy(applicationContext,enable)
+                        TransferRuntime.busy(applicationContext,enable,call.method=="uploadBusy")
                         result.success(null)
                         if(enable && Build.VERSION.SDK_INT>=33 && !prefs.getBoolean("notificationAsked",false) && !isFinishing){
                             prefs.edit().putBoolean("notificationAsked",true).apply()
                             notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         }
                     }
-                    "progress" -> { TransferService.update(call.arguments as Int);result.success(null) }
+                    "progress" -> { TransferService.update(applicationContext,call.arguments as Map<*,*>);result.success(null) }
                     "open","share","export","media" -> {
                         val f=File(call.arguments as String).canonicalFile
                         require(f.path.startsWith(File(filesDir,"offline").canonicalPath+"/") && f.isFile)
